@@ -436,11 +436,11 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
 
     private void verifyProfileSetup(LocalDate today) {
-        Activity setup = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Activity[] setup = {startActivitySync(new Intent(getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))};
         waitForIdleSync();
         runOnMainSync(() -> {
-            View decor = setup.getWindow().getDecorView();
+            View decor = setup[0].getWindow().getDecorView();
             require(findText(decor, "Start my MORROW") != null, "First launch requires local setup");
             require(windowWidget(RadialMenu.class).getVisibility() == View.GONE, "Main menu hidden until setup");
             findText(decor, "Start my MORROW").performClick();
@@ -458,7 +458,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
         waitForIdleSync();
         runOnMainSync(() -> {
-            View decor = setup.getWindow().getDecorView();
+            View decor = setup[0].getWindow().getDecorView();
             require(findText(decor, "29 Nov 2000  /  Age: "
                     + Profile.age(LocalDate.of(2000, 11, 29), today)) != null, "Age displayed from DOB");
             findText(decor, "Reminder time   21:00").performClick();
@@ -473,9 +473,49 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
         waitForIdleSync();
         runOnMainSync(() -> {
-            View decor = setup.getWindow().getDecorView();
+            View decor = setup[0].getWindow().getDecorView();
             CheckBox choice = (CheckBox) findText(decor, "Limit sugar");
             choice.setChecked(false);
+            require(findText(decor, "Your color style") != null, "First-time setup offers team colors");
+            findText(decor, "Choose color style").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            View picker = windowText("Wear your colors.").getRootView();
+            findDescription(picker, "Preview RCB theme").performClick();
+            windowText("Apply theme").performClick();
+            require(AppTheme.load(getTargetContext()) == AppTheme.DEFAULT,
+                    "Onboarding theme selection stays unsaved until profile submission");
+            require(findInput("Your name (required)").getText().toString().equals("Sam")
+                    && findInput("Personal goal (optional)").getText().toString().equals("Feel healthier"),
+                    "Choosing colors preserves typed profile details");
+            View decor = setup[0].getWindow().getDecorView();
+            require(findText(decor, "RCB rhythm") != null, "Onboarding displays the chosen live preview");
+            findText(decor, "Choose color style").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            findDescription(windowText("Wear your colors.").getRootView(), "Preview Barcelona theme").performClick();
+            windowText("Cancel").performClick();
+            require(findText(setup[0].getWindow().getDecorView(), "RCB rhythm") != null,
+                    "Cancel preserves the onboarding theme draft");
+        });
+        ActivityMonitor monitor = addMonitor(MainActivity.class.getName(), null, false);
+        try {
+            runOnMainSync(setup[0]::recreate);
+            Activity recreated = waitForMonitorWithTimeout(monitor, 5000);
+            require(recreated != null, "Onboarding activity recreated");
+            setup[0] = recreated;
+        } finally {
+            removeMonitor(monitor);
+        }
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            View decor = setup[0].getWindow().getDecorView();
+            require(findText(decor, "RCB rhythm") != null, "Theme draft survives activity recreation");
+            require(findText(decor, "Reminder time   20:30") != null
+                    && !((CheckBox) findText(decor, "Limit sugar")).isChecked(),
+                    "Theme selection and recreation preserve reminder and starter drafts");
             findText(decor, "Start my MORROW").performClick();
         });
         waitForIdleSync();
@@ -487,7 +527,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 && ReminderReceiver.preferences(getTargetContext()).getInt("minute", 0) == 30,
                 "Chosen reminder time persisted");
         require(verify.day(today).size() == 6, "Starter habit selection applied");
-        runOnMainSync(setup::finish);
+        require(AppTheme.load(getTargetContext()) == AppTheme.RCB, "First-time profile saves the selected theme");
+        runOnMainSync(setup[0]::finish);
         Activity reopened = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         navigationActivity = reopened;
@@ -495,13 +536,17 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> {
             View decor = reopened.getWindow().getDecorView();
             require(findText(decor, "Start my MORROW") == null, "Setup not repeated on reopen");
+            verifyBackdrop(findText(decor, "Your day, your pace."), AppTheme.RCB);
             navigate("Settings");
             findText(decor, "Edit profile").performClick();
+            require(findText(reopened.getWindow().getDecorView(), "Your color style") == null,
+                    "Profile editing does not repeat onboarding theme selection");
             findInput("Your name (required)").setText("Alex");
             findText(decor, "Save profile").performClick();
         });
         require(verify.profile().name.equals("Alex") && verify.day(today).size() == 6,
                 "Editing profile preserves selected habits");
+        require(AppTheme.load(getTargetContext()) == AppTheme.RCB, "Profile editing preserves the selected theme");
         verify.saveProfile("Alex", "", "2000-11-29", Collections.emptyList());
         require(verify.profile().birthDate.equals("2000-11-29") && verify.day(today).size() == 6,
                 "DOB persists and profile edits do not reapply selection");

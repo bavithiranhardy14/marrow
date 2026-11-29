@@ -5,7 +5,7 @@ ads, analytics, backend, Azure, or cloud backup. MIT licensed.
 
 ## Install
 
-**[Download the latest APK — MORROW 1.6](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.6.apk)**
+**[Download the latest APK — MORROW 1.7](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.7.apk)**
 
 The download is the release-signed APK. Open it on Android 8.0
 or newer to install. Android may ask you
@@ -15,7 +15,7 @@ When updating, install over the existing app without uninstalling to keep
 your habits and diary.
 
 Prefer to build it yourself? Follow **Build and verify** below to generate
-`dist/MORROW-1.6.apk`.
+`dist/MORROW-1.7.apk`.
 
 ## Use
 
@@ -30,11 +30,16 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
   and current date. No separate age entry is needed. Future birth dates are
   not accepted.
 - Choose a reminder time (default 9 PM) and any starter habits, or start empty.
+  During first-time profile setup, **Your color style > Choose color style**
+  lets you preview and choose Barcelona, Manchester United, CSK or RCB.
+  **Apply theme** updates your setup preview without losing profile fields;
+  **Start my MORROW** saves the choice with your profile settings. Cancel
+  keeps the previous choice, and CSK is preselected if you leave it unchanged.
   Tap **Start my MORROW**. All profile details stay local; this is not a login.
 - Change your name, goal or birth date using **Settings > Edit profile**.
   Leave the birth date unset or clear it if you prefer not to store it.
 - Updating from 1.0 asks for a local profile without changing existing habits
-  or entries. Install 1.6 over earlier versions **without uninstalling** to keep your data.
+  or entries. Install 1.7 over earlier versions **without uninstalling** to keep your data.
 - Start with water, green vegetables, exercise, sleep, five-minute meditation,
   limit sugar, and antioxidant foods.
 - Today uses a soft-colored **bento grid** with habit icons and progress rings.
@@ -147,7 +152,7 @@ For a verified, signed release on Windows:
 .\build-apk.ps1 -Offline
 ```
 
-This runs tests/lint and writes `dist/MORROW-1.6.apk`. It creates a private
+This runs tests/lint and writes `dist/MORROW-1.7.apk`. It creates a private
 signing key outside the workspace at `%USERPROFILE%\.morrow\signing`.
 Its password is encrypted with Windows DPAPI for your current user.
 Keep that directory and your Windows user profile for signing future updates;
@@ -174,6 +179,8 @@ drag-to-check-in input, completed cards and weekly/monthly summary results.
 It also verifies local reminder delivery and suppression when disabled.
 Profile tests cover required-name validation, optional fields, starter
 selection, persistence, editing and preserving v1 history during migration.
+Onboarding cases also cover choosing/previewing/canceling team colors, retaining
+profile drafts across activity recreation, and saving the theme on submission.
 Age tests cover birthday boundaries, leap-day births and future-date rejection.
 Additional smoke cases cover custom habit creation from Today, diary saving
 and date separation, complete backup round-trip, repeated replacement without

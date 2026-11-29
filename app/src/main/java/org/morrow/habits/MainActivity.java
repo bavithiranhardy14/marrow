@@ -77,6 +77,7 @@ public final class MainActivity extends Activity {
     private int draftHour = -1;
     private int draftMinute;
     private ArrayList<Long> draftHabits;
+    private AppTheme draftProfileTheme;
     private Bundle restoredProfile;
     private DiaryEditor diaryInput;
     private TextView diaryStatus;
@@ -197,6 +198,7 @@ public final class MainActivity extends Activity {
             draft.putString("birth", draftBirthDate);
             draft.putInt("hour", draftHour);
             draft.putInt("minute", draftMinute);
+            if (draftProfileTheme != null) draft.putString("theme", draftProfileTheme.id);
             if (draftHabits != null) {
                 long[] ids = new long[draftHabits.size()];
                 for (int i = 0; i < ids.length; i++) ids[i] = draftHabits.get(i);
@@ -849,7 +851,7 @@ public final class MainActivity extends Activity {
                 + "Only a backup you explicitly download leaves the app.\n\n"
                 + "Download a backup before uninstalling or changing phones.\n\n"
                 + "Starter goals are examples, not health advice. Choose targets appropriate for you.\n\n"
-                + "MORROW 1.6  /  Open-source under the MIT license.", 14, INK, false));
+                + "MORROW 1.7  /  Open-source under the MIT license.", 14, INK, false));
         page.addView(privacy, spaced());
     }
 
@@ -889,7 +891,14 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseTheme() {
-        AppTheme[] draft = {theme};
+        chooseTheme(theme, palette -> {
+            AppTheme.save(this, palette);
+            render();
+        });
+    }
+
+    private void chooseTheme(AppTheme initial, java.util.function.Consumer<AppTheme> onApply) {
+        AppTheme[] draft = {initial};
         LinearLayout form = form();
         form.addView(text("Wear your colors.", 26, INK, true));
         form.addView(text("Team-inspired palettes. No official logos or affiliation.", 12, MUTED, false));
@@ -912,8 +921,8 @@ public final class MainActivity extends Activity {
             option.setContentDescription("Preview " + palette.name + " theme");
             option.setBackground(ripple(palette.soft, 16));
             option.setTextColor(palette.text);
-            option.setSelected(palette == theme);
-            option.setText(palette.name + (palette == theme ? "  /  Selected" : ""));
+            option.setSelected(palette == initial);
+            option.setText(palette.name + (palette == initial ? "  /  Selected" : ""));
             options[i] = option;
             form.addView(option, spaced());
         }
@@ -926,9 +935,8 @@ public final class MainActivity extends Activity {
         actions.addView(button("Cancel", dialog::dismiss), cancelParams);
         actions.addView(primary("Apply theme", () -> {
             try {
-                AppTheme.save(this, draft[0]);
+                onApply.accept(draft[0]);
                 dialog.dismiss();
-                render();
             } catch (IllegalStateException e) {
                 error("Your theme could not be saved. Please try again.", e);
             }
@@ -951,6 +959,8 @@ public final class MainActivity extends Activity {
         SharedPreferences reminder = ReminderReceiver.preferences(this);
         draftHour = restoredProfile == null ? reminder.getInt("hour", 21) : restoredProfile.getInt("hour", 21);
         draftMinute = restoredProfile == null ? reminder.getInt("minute", 0) : restoredProfile.getInt("minute", 0);
+        draftProfileTheme = initial ? restoredProfile == null ? theme
+                : AppTheme.byId(restoredProfile.getString("theme", theme.id)) : null;
         field(page, "WHAT SHOULD WE CALL YOU?", profileName);
         field(page, "YOUR INTENTION", profileGoal);
         TextView age = text("", 14, MUTED, false);
@@ -978,6 +988,20 @@ public final class MainActivity extends Activity {
         }, draftHour, draftMinute, android.text.format.DateFormat.is24HourFormat(this)).show());
         page.addView(time, spaced());
         caption("Default: 9 PM. Reminders can be disabled in Settings.");
+        if (initial) {
+            LinearLayout appearance = panel(theme.surface);
+            appearance.addView(text("Your color style", 20, INK, true));
+            appearance.addView(text("Choose your team colors. Change them later in Settings.", 12, MUTED, false));
+            LinearLayout preview = column();
+            preview.addView(themePreview(draftProfileTheme));
+            appearance.addView(preview, spaced());
+            appearance.addView(button("Choose color style", () -> chooseTheme(draftProfileTheme, palette -> {
+                draftProfileTheme = palette;
+                preview.removeAllViews();
+                preview.addView(themePreview(palette));
+            })), spaced());
+            page.addView(appearance, spaced());
+        }
         draftHabits = null;
         if (initial && !profile.existingUser) {
             page.addView(text("Choose your starter habits", 20, INK, true), spaced());
@@ -1011,8 +1035,11 @@ public final class MainActivity extends Activity {
             }
             if (goal.length() > 500) { profileGoal.setError("Use at most 500 characters."); return; }
             try {
-                if (!reminder.edit().putInt("hour", draftHour).putInt("minute", draftMinute).commit()) {
-                    throw new IllegalStateException("Reminder time could not be saved.");
+                SharedPreferences.Editor preferences = reminder.edit()
+                        .putInt("hour", draftHour).putInt("minute", draftMinute);
+                if (initial) preferences.putString("theme", draftProfileTheme.id);
+                if (!preferences.commit()) {
+                    throw new IllegalStateException("Profile settings could not be saved.");
                 }
                 store.saveProfile(name, goal, draftBirthDate, draftHabits);
                 editingProfile = false;
