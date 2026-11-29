@@ -89,6 +89,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             waitForIdleSync();
             SystemClock.sleep(1000);
             activity = verifyAppearance(activity);
+            verifyGitHubLinks();
             final Activity boardActivity = activity;
             verifyRadialGesture(activity);
             int[] source = new int[2], target = new int[2], tileBefore = new int[2];
@@ -375,6 +376,46 @@ public final class SmokeInstrumentation extends Instrumentation {
                     .getCurrentTextColor() == AppTheme.byId("rcb").text, "Reopened Today uses saved colors");
         });
         return reopened;
+    }
+
+    private void verifyGitHubLinks() {
+        ArrayList<Intent> opened = new ArrayList<>();
+        boolean[] unavailable = {false};
+        ActivityMonitor monitor = new ActivityMonitor() {
+            @Override public ActivityResult onStartActivity(Intent intent) {
+                if (Intent.ACTION_VIEW.equals(intent.getAction())
+                        && intent.getData() != null && "github.com".equals(intent.getData().getHost())) {
+                    if (unavailable[0]) throw new android.content.ActivityNotFoundException("Test: no browser");
+                    opened.add(new Intent(intent));
+                    return new ActivityResult(Activity.RESULT_CANCELED, null);
+                }
+                return null;
+            }
+        };
+        addMonitor(monitor);
+        try {
+            runOnMainSync(() -> {
+                navigate("Settings");
+                windowText("View repository / give a star").performClick();
+                windowText("Report issue / suggest feature").performClick();
+                require(opened.size() == 2
+                        && opened.get(0).getDataString().equals("https://github.com/bavithiranhardy14/marrow")
+                        && opened.get(1).getDataString().equals("https://github.com/bavithiranhardy14/marrow/issues/new"),
+                        "Settings launches the requested repository and new-issue URLs");
+                for (Intent intent : opened) {
+                    require(intent.getExtras() == null, "GitHub links do not attach personal data");
+                }
+                unavailable[0] = true;
+                windowText("View repository / give a star").performClick();
+                require(windowText("No browser is available to open GitHub. You can use this URL:\n"
+                        + "https://github.com/bavithiranhardy14/marrow") != null,
+                        "Missing browser shows an explicit error with the usable URL");
+                windowText("OK").performClick();
+                navigate("Today");
+            });
+        } finally {
+            removeMonitor(monitor);
+        }
     }
 
     private void verifyBackdrop(View view, AppTheme palette) {
