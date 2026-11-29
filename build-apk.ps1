@@ -58,14 +58,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'APK alignment failed.' }
     & (Join-Path $tools 'apksigner.bat') sign --ks $key --ks-key-alias morrow `
         --ks-pass env:MORROW_SIGNING_PASSWORD --key-pass env:MORROW_SIGNING_PASSWORD `
-        --out '.\dist\MORROW-1.4.apk' $aligned
+        --out '.\dist\MORROW-1.7.apk' $aligned
     if ($LASTEXITCODE -ne 0) { throw 'APK signing failed.' }
-    & (Join-Path $tools 'apksigner.bat') verify --verbose '.\dist\MORROW-1.4.apk'
+    & (Join-Path $tools 'apksigner.bat') verify --verbose '.\dist\MORROW-1.7.apk'
     if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed.' }
-    Get-FileHash '.\dist\MORROW-1.4.apk' -Algorithm SHA256
+    Get-FileHash '.\dist\MORROW-1.7.apk' -Algorithm SHA256
 } finally {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
     if (Test-Path Env:\MORROW_SIGNING_PASSWORD) { Remove-Item Env:\MORROW_SIGNING_PASSWORD }
 }
-Write-Host "Installable APK: $PSScriptRoot\dist\MORROW-1.4.apk"
+Write-Host "Installable APK: $PSScriptRoot\dist\MORROW-1.7.apk"
 Write-Host "Keep the signing directory for future updates: $SigningDirectory"
