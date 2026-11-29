@@ -5,7 +5,7 @@ ads, analytics, backend, Azure, or cloud backup. MIT licensed.
 
 ## Install
 
-**[Download the latest APK — MORROW 1.7](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.7.apk)**
+**[Download the latest APK — MORROW 1.8](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.8.apk)**
 
 The download is the release-signed APK. Open it on Android 8.0
 or newer to install. Android may ask you
@@ -15,7 +15,7 @@ When updating, install over the existing app without uninstalling to keep
 your habits and diary.
 
 Prefer to build it yourself? Follow **Build and verify** below to generate
-`dist/MORROW-1.7.apk`.
+`dist/MORROW-1.8.apk`.
 
 ## Use
 
@@ -39,7 +39,7 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
 - Change your name, goal or birth date using **Settings > Edit profile**.
   Leave the birth date unset or clear it if you prefer not to store it.
 - Updating from 1.0 asks for a local profile without changing existing habits
-  or entries. Install 1.7 over earlier versions **without uninstalling** to keep your data.
+  or entries. Install 1.8 over earlier versions **without uninstalling** to keep your data.
 - Start with water, green vegetables, exercise, sleep, five-minute meditation,
   limit sugar, and antioxidant foods.
 - Today uses a soft-colored **bento grid** with habit icons and progress rings.
@@ -87,6 +87,12 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
   them and configure reminder time. Changes apply from today; older goals
   and records remain unchanged. Tracking type is fixed after creation.
   Units are also fixed to avoid relabeling existing amounts.
+- **Settings > Build MORROW with us.** links to the
+  [GitHub repository](https://github.com/bavithiranhardy14/marrow) to browse
+  source or give a star, and to [create an issue or suggest a feature](https://github.com/bavithiranhardy14/marrow/issues/new).
+  These open externally in your browser; MORROW still has no internet permission.
+  GitHub requires an account to star or post. Never attach private diary text
+  or personal backups to public issues.
 - Starter targets (including 2 liters of water, 30 exercise minutes and 8
   sleep hours) are editable examples, **not medical recommendations**.
 - **Diary** is a dated, lined notebook for daily writing. It autosaves after
@@ -152,7 +158,7 @@ For a verified, signed release on Windows:
 .\build-apk.ps1 -Offline
 ```
 
-This runs tests/lint and writes `dist/MORROW-1.7.apk`. It creates a private
+This runs tests/lint and writes `dist/MORROW-1.8.apk`. It creates a private
 signing key outside the workspace at `%USERPROFILE%\.morrow\signing`.
 Its password is encrypted with Windows DPAPI for your current user.
 Keep that directory and your Windows user profile for signing future updates;
@@ -194,3 +200,5 @@ Theme tests cover live preview, Cancel/Apply, persistence after reopening,
 diary/menu colors, theme backup round-trip, legacy backups and invalid-theme
 rejection. Palette tests enforce at least 4.5:1 text contrast. Bento tests
 verify two-column layout and stable tile positions after completion.
+GitHub link cases verify external URLs, no personal-data extras, and an explicit
+error when a browser is unavailable.
