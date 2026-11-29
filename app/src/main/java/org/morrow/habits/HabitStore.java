@@ -143,15 +143,27 @@ final class HabitStore extends SQLiteOpenHelper {
     }
 
     List<Habit> day(LocalDate date) {
+        return day(date, false);
+    }
+
+    List<Habit> dayForEntry(LocalDate date) {
+        return day(date, true);
+    }
+
+    private List<Habit> day(LocalDate date, boolean allowEarlier) {
         String day = date.toString();
         List<Habit> result = new ArrayList<>();
+        String definition = allowEarlier
+                ? "SELECT COALESCE(MAX(CASE WHEN since<=? THEN since END),MIN(since)) FROM versions WHERE habit_id=h.id"
+                : "SELECT MAX(since) FROM versions WHERE habit_id=h.id AND since<=?";
         try (Cursor c = getReadableDatabase().rawQuery(
                 "SELECT h.id,v.title,v.type,v.target,v.unit,COALESCE(e.amount,0),"
                 + "COALESCE(e.notes,''),COALESCE(e.done,0) FROM habits h "
                 + "JOIN versions v ON v.habit_id=h.id AND v.since=("
-                + "SELECT MAX(since) FROM versions WHERE habit_id=h.id AND since<=?) "
+                + definition + ") "
                 + "LEFT JOIN entries e ON e.habit_id=h.id AND e.day=? "
-                + "WHERE h.created<=? AND (h.archived IS NULL OR h.archived>?) ORDER BY h.id",
+                + "WHERE " + (allowEarlier ? "(h.created<=? OR h.archived IS NULL) AND " : "h.created<=? AND ")
+                + "(h.archived IS NULL OR h.archived>?) ORDER BY h.id",
                 new String[]{day, day, day, day})) {
             while (c.moveToNext()) {
                 double amount = c.getDouble(5);
@@ -191,6 +203,7 @@ final class HabitStore extends SQLiteOpenHelper {
     }
 
     void log(Habit habit, LocalDate day, double increment, String note) {
+        if (day.isAfter(LocalDate.now())) throw new IllegalArgumentException("Choose today or a past date.");
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
@@ -198,6 +211,7 @@ final class HabitStore extends SQLiteOpenHelper {
             if (!Double.isFinite(amount) || amount > 1_000_000) {
                 throw new IllegalArgumentException("Daily total must not exceed 1,000,000.");
             }
+            extendHistory(db, habit.id, day);
             String line = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
                     + (habit.type.equals(Habit.QUANTITY)
                     ? "  +" + Tracking.number(increment) + " " + habit.unit : "  Completed")
@@ -215,6 +229,29 @@ final class HabitStore extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
+        }
+    }
+
+    private void extendHistory(SQLiteDatabase db, long habitId, LocalDate day) {
+        try (Cursor habit = db.rawQuery("SELECT created FROM habits WHERE id=?",
+                new String[]{Long.toString(habitId)})) {
+            if (!habit.moveToFirst()) throw new IllegalStateException("This habit no longer exists.");
+            if (!day.isBefore(LocalDate.parse(habit.getString(0)))) return;
+        }
+        try (Cursor first = db.rawQuery(
+                "SELECT since,title,type,target,unit FROM versions WHERE habit_id=? ORDER BY since LIMIT 1",
+                new String[]{Long.toString(habitId)})) {
+            if (!first.moveToFirst()) throw new IllegalStateException("This habit's history is missing.");
+            // Backfill with the earliest known goal; never rewrite later definitions.
+            if (day.isBefore(LocalDate.parse(first.getString(0)))) {
+                version(db, habitId, day.toString(), first.getString(1), first.getString(2),
+                        first.getDouble(3), first.getString(4));
+            }
+        }
+        ContentValues values = new ContentValues();
+        values.put("created", day.toString());
+        if (db.update("habits", values, "id=?", new String[]{Long.toString(habitId)}) != 1) {
+            throw new IllegalStateException("This habit's start date could not be saved.");
         }
     }
 

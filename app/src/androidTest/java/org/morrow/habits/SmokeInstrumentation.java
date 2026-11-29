@@ -270,6 +270,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                     && verify.day(today).get(7).title.equals("Read a chapter"), "Prominent Add habit saves custom name");
             verify.saveDiary(today.minusDays(1), "Yesterday's separate page.");
             require(!verify.diary(today).equals(verify.diary(today.minusDays(1))), "Diary dates remain separate");
+            verifyBackdatedEntries(boardActivity, verify, today);
             verifyTransfer(verify, today);
             verifyFileTransfer(boardActivity, verify, today);
             verify.close();
@@ -568,6 +569,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 && ReminderReceiver.preferences(getTargetContext()).getInt("minute", 0) == 30,
                 "Chosen reminder time persisted");
         require(verify.day(today).size() == 6, "Starter habit selection applied");
+        require(verify.dayForEntry(today.minusDays(1)).size() == 6,
+                "Past-day logging does not reintroduce deselected starter habits");
         require(AppTheme.load(getTargetContext()) == AppTheme.RCB, "First-time profile saves the selected theme");
         runOnMainSync(setup[0]::finish);
         Activity reopened = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
@@ -667,6 +670,81 @@ public final class SmokeInstrumentation extends Instrumentation {
         waitForIdleSync();
         runOnMainSync(() -> require(findText(activity.getWindow().getDecorView(), "Daily lineup  /  7") != null,
                 "Release over center cancels without navigation"));
+    }
+
+    private void verifyBackdatedEntries(Activity activity, HabitStore store, LocalDate today) {
+        LocalDate yesterday = today.minusDays(1);
+        require(store.day(yesterday).isEmpty(), "Untracked days do not count before backfilling");
+        runOnMainSync(() -> {
+            navigate("Today");
+            View previous = findDescription(activity.getWindow().getDecorView(), "Previous day");
+            require(previous.isEnabled(), "Previous day is available even on installation day");
+            previous.performClick();
+            findDescription(activity.getWindow().getDecorView(), "Log Sleep").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            findInput("Amount to add (hours)").setText("7.5");
+            windowText("Cancel").performClick();
+        });
+        require(store.day(yesterday).isEmpty() && store.firstDay().equals(today),
+                "Cancel neither backfills an entry nor changes tracking start");
+        runOnMainSync(() -> findDescription(activity.getWindow().getDecorView(), "Log Sleep").performClick());
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            findInput("Amount to add (hours)").setText("7.5");
+            windowText("Save progress").performClick();
+        });
+        require(store.day(yesterday).size() == 1 && store.day(yesterday).get(0).title.equals("Sleep")
+                && store.day(yesterday).get(0).amount == 7.5, "Last night's sleep saves to yesterday");
+        require(store.day(today).get(3).amount == 0 && store.day(today).get(0).amount == 2,
+                "Backfilling sleep does not change today's sleep or other records");
+        store.saveHabit(store.day(today).get(3), "Sleep", Habit.QUANTITY, 9, "hours");
+        require(store.day(yesterday).get(0).target == 8 && store.day(today).get(3).target == 9,
+                "Backfilled goals stay historical when today's target changes");
+        LocalDate older = today.minusMonths(2);
+        Habit sleep = store.dayForEntry(older).get(3);
+        boolean rejected = false;
+        try { store.log(sleep, older, 1_000_001, "Invalid amount"); }
+        catch (IllegalArgumentException e) { rejected = true; }
+        require(rejected && store.firstDay().equals(yesterday),
+                "Rejected backfill leaves tracking dates unchanged");
+        store.log(sleep, older, 8, "Earlier night's sleep");
+        require(store.day(older).size() == 1 && store.day(older).get(0).done
+                && store.day(older).get(0).target == 8 && store.day(today).get(3).target == 9,
+                "Older entries use the earliest goal without changing later history or other start dates");
+        runOnMainSync(() -> {
+            findDescription(activity.getWindow().getDecorView(), "Choose date").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            DatePicker picker = windowWidget(DatePicker.class);
+            picker.updateDate(older.getYear(), older.getMonthValue() - 1, older.getDayOfMonth());
+            require(picker.getYear() == older.getYear() && picker.getMonth() == older.getMonthValue() - 1
+                    && picker.getDayOfMonth() == older.getDayOfMonth(), "Picker accepts the requested older date");
+            windowText("OK").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            TextView date = (TextView) findDescription(activity.getWindow().getDecorView(), "Choose date");
+            require(date.getText().toString().equals(older.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))),
+                    "Older date applied to Today: " + date.getText());
+            findDescription(activity.getWindow().getDecorView(), "Log Sleep").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            windowText("Previous entries").performClick();
+            require(windowText(store.day(older).get(0).notes) != null,
+                    "Date picker reopens the saved earlier sleep: " + store.day(older).get(0).notes);
+            windowText("Cancel").performClick();
+            findDescription(activity.getWindow().getDecorView(), "Choose date").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            DatePicker picker = windowWidget(DatePicker.class);
+            picker.updateDate(today.getYear(), today.getMonthValue() - 1, today.getDayOfMonth());
+            windowText("OK").performClick();
+        });
     }
 
     private void verifyTransfer(HabitStore store, LocalDate today) throws JSONException {
