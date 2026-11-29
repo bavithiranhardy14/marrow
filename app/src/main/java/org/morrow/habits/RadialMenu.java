@@ -19,8 +19,7 @@ import android.widget.FrameLayout;
 import java.util.function.Consumer;
 
 final class RadialMenu extends FrameLayout {
-    private static final int INK = Color.rgb(30, 58, 45);
-    private static final int GREEN = Color.rgb(222, 236, 195);
+    private AppTheme theme = AppTheme.ORIGINAL;
     private final String[] destinations = {"Today", "Diary", "Insights", "Settings"};
     private final Button[] items = new Button[4];
     private final Button circle;
@@ -60,7 +59,7 @@ final class RadialMenu extends FrameLayout {
         }
         circle = makeButton("Menu", 12);
         circle.setTextColor(Color.WHITE);
-        circle.setBackground(background(INK, 28));
+        circle.setBackground(background(theme.accent, 28));
         circle.setContentDescription("Main menu. Hold, drag to a screen, then release. Or tap to expand.");
         circle.setOnClickListener(view -> expand(!expanded));
         circle.setOnTouchListener((view, event) -> gesture(event));
@@ -69,6 +68,12 @@ final class RadialMenu extends FrameLayout {
 
     void setCurrent(String screen) {
         current = screen;
+        updateItems();
+    }
+
+    void setTheme(AppTheme value) {
+        theme = value;
+        circle.setBackground(background(theme.accent, 28));
         updateItems();
     }
 
@@ -85,7 +90,7 @@ final class RadialMenu extends FrameLayout {
         Button button = new Button(getContext());
         button.setText(label);
         button.setTextSize(size);
-        button.setTextColor(INK);
+        button.setTextColor(theme.text);
         button.setAllCaps(false);
         button.setPadding(0, 0, 0, 0);
         button.setMinWidth(0);
@@ -100,7 +105,7 @@ final class RadialMenu extends FrameLayout {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(radius));
-        return new RippleDrawable(ColorStateList.valueOf(Color.argb(40, 126, 158, 106)), shape, null);
+        return new RippleDrawable(ColorStateList.valueOf((theme.text & 0x00FFFFFF) | 0x28000000), shape, null);
     }
 
     private boolean gesture(MotionEvent event) {
@@ -179,8 +184,9 @@ final class RadialMenu extends FrameLayout {
     private void updateItems() {
         for (int i = 0; i < items.length; i++) {
             boolean active = i == highlighted;
-            items[i].setBackground(background(active ? INK : destinations[i].equals(current) ? GREEN : Color.WHITE, 34));
-            items[i].setTextColor(active ? Color.WHITE : INK);
+            items[i].setBackground(background(active ? theme.accent
+                    : destinations[i].equals(current) ? theme.soft : theme.surface, 34));
+            items[i].setTextColor(active ? Color.WHITE : theme.text);
             items[i].setSelected(active);
         }
         invalidate();
@@ -201,12 +207,12 @@ final class RadialMenu extends FrameLayout {
         super.onDraw(canvas);
         if (!expanded) return;
         float x = getWidth() - dp(36), y = getHeight() - dp(36);
-        paint.setColor(Color.rgb(221, 228, 208));
+        paint.setColor(theme.border);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(3));
         canvas.drawArc(x - dp(150), y - dp(150), x + dp(150), y + dp(150), 180, 90, false, paint);
         if (highlighted >= 0) {
-            paint.setColor(INK);
+            paint.setColor(theme.accent);
             canvas.drawLine(x, y, items[highlighted].getLeft() + dp(34),
                     items[highlighted].getTop() + dp(34), paint);
         }

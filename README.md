@@ -5,9 +5,9 @@ ads, analytics, backend, Azure, or cloud backup. MIT licensed.
 
 ## Install
 
-**[Download the latest APK — MORROW 1.4](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.4.apk)**
+**[Download the latest APK — MORROW 1.5](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.5.apk)**
 
-The download is the release-signed APK (about 61 KB). Open it on Android 8.0
+The download is the release-signed APK. Open it on Android 8.0
 or newer to install. Android may ask you
 to allow installation from the app used to open the APK. No account needed.
 Allow notifications if you want the default 9 PM reminder.
@@ -15,7 +15,7 @@ When updating, install over the existing app without uninstalling to keep
 your habits and diary.
 
 Prefer to build it yourself? Follow **Build and verify** below to generate
-`dist/MORROW-1.4.apk`.
+`dist/MORROW-1.5.apk`.
 
 ## Use
 
@@ -34,13 +34,23 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
 - Change your name, goal or birth date using **Settings > Edit profile**.
   Leave the birth date unset or clear it if you prefer not to store it.
 - Updating from 1.0 asks for a local profile without changing existing habits
-  or entries. Install 1.4 over earlier versions **without uninstalling** to keep your data.
+  or entries. Install 1.5 over earlier versions **without uninstalling** to keep your data.
 - Start with water, green vegetables, exercise, sleep, five-minute meditation,
   limit sugar, and antioxidant foods.
-- Today uses compact habit cards and a smaller completed-count/percentage
-  summary, leaving more room for your habits. Past dates show that day's progress.
-- Tap **Add amount**, **Add details** or **Check in**, or long-press a card and drag it onto the green
-  **Completed** panel. Dragging opens a check-in; it never invents progress.
+- Today uses a soft-colored **bento grid** with habit icons and progress rings.
+  Completed tiles gain a checkmark and stay in place rather than jumping to a
+  separate list. Narrow screens and larger text use a readable single column.
+  Past dates show that day's progress.
+- Tap a tile, **Add amount**, **Add details** or **Check in**, or long-press a tile
+  and drag it onto **Drop here to check in**. Dragging opens an entry; it never
+  invents progress. Completing a goal gives a subtle fade and haptic feedback.
+- **Settings > Appearance > Choose color style** offers the original MORROW
+  palette and Barcelona-, Real Madrid-, CSK- and RCB-inspired colors. Tap a
+  palette for a live preview, then **Apply theme**. Cancel leaves your saved
+  style unchanged. Backgrounds, tiles, forms, diary and the circular menu use
+  your colors, which stay saved after reopening and transfer with your backup.
+  These are independent color inspirations, not official team products;
+  no team logos or licensed jersey artwork are included.
 - **Add habit** is available on Today and Settings. Give it a name and choose
   **Amount** (goal and unit), **Details** (food/activity notes) or **Done**
   (a simple check-in). Entry sheets include quick amount buttons and clearly
@@ -52,7 +62,7 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
   Food/activity details remain required. **Previous entries** expands existing
   notes without taking space from the new entry; Cancel discards unsaved input.
 - Add amounts incrementally: +1 liter toward a 2-liter goal remains in
-  **To do**; the next liter completes it. Goals can be changed in Settings.
+  unfinished; the next liter completes it. Goals can be changed in Settings.
 - Exercise accepts minutes plus an activity description. Food habits require
   what you consumed. Other habits allow optional notes. Each entry is retained
   in that day's notes. View full notes by opening the card.
@@ -81,7 +91,7 @@ Automatic Android cloud and device-transfer backups remain disabled.
 1. On the old phone, choose **Settings > Download backup** and select a private
    file location. This saves a versioned JSON file with all profile fields,
    active/archived habits, historical goals, progress and notes, diary pages,
-   and reminder time/enabled settings.
+   theme, and reminder time/enabled settings.
 2. Transfer that file yourself using USB, nearby sharing or a location you trust.
 3. Install MORROW on the new phone. Choose **Already have a backup? Restore**
    on the welcome page, or **Settings > Restore backup**.
@@ -97,7 +107,9 @@ Keep them private. The app never uploads them automatically. Export/import
 uses Android's system file picker without broad storage permissions.
 Files are limited to 32 MB; an oversized file reports an error.
 The JSON envelope has `format: "MORROW"`, `version: 1`, `exportedAt`, `tables`
-and `reminder`. Restore expects the complete MORROW-generated format, not
+and `reminder`, plus `appearance.theme` in newer backups. Older backups without
+appearance restore successfully using the original MORROW colors.
+Restore expects the complete MORROW-generated format, not
 arbitrary JSON or a CSV file.
 
 Reminders use inexact local Android alarms, not a server. Android battery
@@ -128,7 +140,7 @@ For a verified, signed release on Windows:
 .\build-apk.ps1 -Offline
 ```
 
-This runs tests/lint and writes `dist/MORROW-1.4.apk`. It creates a private
+This runs tests/lint and writes `dist/MORROW-1.5.apk`. It creates a private
 signing key outside the workspace at `%USERPROFILE%\.morrow\signing`.
 Its password is encrypted with Windows DPAPI for your current user.
 Keep that directory and your Windows user profile for signing future updates;
@@ -164,3 +176,7 @@ cancellation and the tap-based fallback.
 Entry cases verify amount shortcuts and previews do not save early, invalid
 amounts and missing required details cannot be saved, and Cancel discards input.
 They also open the real keyboard and verify Save stays above it.
+Theme tests cover live preview, Cancel/Apply, persistence after reopening,
+diary/menu colors, theme backup round-trip, legacy backups and invalid-theme
+rejection. Palette tests enforce at least 4.5:1 text contrast. Bento tests
+verify two-column layout and stable tile positions after completion.

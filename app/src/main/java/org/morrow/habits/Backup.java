@@ -67,6 +67,7 @@ final class Backup {
             backup.put("tables", tables);
             backup.put("reminder", new JSONObject().put("hour", p.getInt("hour", 21))
                     .put("minute", p.getInt("minute", 0)).put("enabled", p.getBoolean("enabled", true)));
+            backup.put("appearance", new JSONObject().put("theme", AppTheme.load(context).id));
             db.setTransactionSuccessful();
             return backup;
         } finally {
@@ -83,6 +84,12 @@ final class Backup {
         long hour = integer(reminder, "hour"), minute = integer(reminder, "minute");
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59
                 || !(reminder.get("enabled") instanceof Boolean)) throw new JSONException("Invalid reminder settings.");
+        if (backup.has("appearance")) {
+            JSONObject appearance = backup.getJSONObject("appearance");
+            keys(appearance, "theme");
+            try { AppTheme.byId(string(appearance, "theme")); }
+            catch (IllegalArgumentException e) { throw new JSONException("Invalid appearance theme."); }
+        }
         JSONObject tables = backup.getJSONObject("tables");
         for (String table : TABLES) {
             JSONArray rows = tables.getJSONArray(table);
@@ -191,6 +198,7 @@ final class Backup {
         SharedPreferences prefs = ReminderReceiver.preferences(context);
         int oldHour = prefs.getInt("hour", 21), oldMinute = prefs.getInt("minute", 0);
         boolean oldEnabled = prefs.getBoolean("enabled", true);
+        String oldTheme = prefs.getString("theme", AppTheme.ORIGINAL.id);
         boolean settingsChanged = false;
         boolean success = false;
         db.beginTransaction();
@@ -222,10 +230,12 @@ final class Backup {
             requireNoRows(db, "SELECT e.habit_id FROM entries e JOIN habits h ON h.id=e.habit_id WHERE e.day<h.created",
                     "Entry precedes habit creation.");
             JSONObject reminder = checked.getJSONObject("reminder");
+            String theme = checked.has("appearance")
+                    ? checked.getJSONObject("appearance").getString("theme") : AppTheme.ORIGINAL.id;
             settingsChanged = true;
             if (!prefs.edit().putInt("hour", reminder.getInt("hour")).putInt("minute", reminder.getInt("minute"))
-                    .putBoolean("enabled", reminder.getBoolean("enabled")).commit()) {
-                throw new IllegalStateException("Reminder settings could not be restored.");
+                    .putBoolean("enabled", reminder.getBoolean("enabled")).putString("theme", theme).commit()) {
+                throw new IllegalStateException("Reminder and appearance settings could not be restored.");
             }
             db.setTransactionSuccessful();
             success = true;
@@ -234,8 +244,8 @@ final class Backup {
             catch (RuntimeException e) { success = false; throw e; }
             finally {
                 if (!success && settingsChanged && !prefs.edit().putInt("hour", oldHour).putInt("minute", oldMinute)
-                        .putBoolean("enabled", oldEnabled).commit()) {
-                    throw new IllegalStateException("Restore failed and reminder settings could not be rolled back.");
+                        .putBoolean("enabled", oldEnabled).putString("theme", oldTheme).commit()) {
+                    throw new IllegalStateException("Restore failed and local settings could not be rolled back.");
                 }
             }
         }

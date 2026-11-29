@@ -7,4 +7,20 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">#F6F5EF</item>
     </style>
+    <style name="BarcelonaTheme" parent="AppTheme">
+        <item name="android:colorAccent">#173A82</item>
+        <item name="android:windowBackground">#F3F4FC</item>
+    </style>
+    <style name="MadridTheme" parent="AppTheme">
+        <item name="android:colorAccent">#58418E</item>
+        <item name="android:windowBackground">#FAF9FC</item>
+    </style>
+    <style name="CskTheme" parent="AppTheme">
+        <item name="android:colorAccent">#235590</item>
+        <item name="android:windowBackground">#FFFBEA</item>
+    </style>
+    <style name="RcbTheme" parent="AppTheme">
+        <item name="android:colorAccent">#20232D</item>
+        <item name="android:windowBackground">#FAF3F2</item>
+    </style>
 </resources>
