@@ -5,12 +5,17 @@ ads, analytics, backend, Azure, or cloud backup. MIT licensed.
 
 ## Install
 
-APKs are local build outputs, not tracked in Git. Generate one using the
-signed release command in **Build and verify** below.
+**[Download the latest APK — MORROW 1.4](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.4.apk)**
 
-Install `dist/MORROW-1.4.apk` on Android 8.0 or newer. Android may ask you
+The download is the release-signed APK (about 61 KB). Open it on Android 8.0
+or newer to install. Android may ask you
 to allow installation from the app used to open the APK. No account needed.
 Allow notifications if you want the default 9 PM reminder.
+When updating, install over the existing app without uninstalling to keep
+your habits and diary.
+
+Prefer to build it yourself? Follow **Build and verify** below to generate
+`dist/MORROW-1.4.apk`.
 
 ## Use
 
