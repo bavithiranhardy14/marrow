@@ -338,7 +338,7 @@ public final class MainActivity extends Activity {
         Button previous = button("<", () -> { selected = selected.minusDays(1); render(); });
         previous.setBackground(ripple(theme.surface, 0));
         previous.setContentDescription("Previous day");
-        LocalDate earliest = tab.equals("Diary") ? LocalDate.of(1900, 1, 1) : store.firstDay();
+        LocalDate earliest = LocalDate.of(1900, 1, 1);
         previous.setEnabled(selected.isAfter(earliest));
         dates.addView(previous, new LinearLayout.LayoutParams(dp(48), dp(48)));
         String label = selected.equals(LocalDate.now()) ? "Today"
@@ -353,6 +353,7 @@ public final class MainActivity extends Activity {
             picker.show();
         });
         chooseDate.setBackground(ripple(theme.surface, 0));
+        chooseDate.setContentDescription("Choose date");
         dates.addView(chooseDate, new LinearLayout.LayoutParams(0, dp(48), 1));
         Button next = button(">", () -> { selected = selected.plusDays(1); render(); });
         next.setBackground(ripple(theme.surface, 0));
@@ -377,7 +378,11 @@ public final class MainActivity extends Activity {
         actions.addView(add, new LinearLayout.LayoutParams(dp(120), dp(48)));
         page.addView(actions, spaced());
         dateNavigation();
-        List<Habit> habits = store.day(selected);
+        List<Habit> habits = store.dayForEntry(selected);
+        if (selected.isBefore(LocalDate.now())) {
+            caption("Record missed habits for this date. For last night's sleep, choose the day you went to bed.\n"
+                    + "Entries before a habit started use its earliest saved goal.");
+        }
         int complete = 0;
         for (Habit habit : habits) if (habit.done) complete++;
         LinearLayout summary = panel(theme.surface);
@@ -723,6 +728,10 @@ public final class MainActivity extends Activity {
         LocalDate start = Tracking.periodStart(selected, month);
         if (start.isBefore(store.firstDay())) start = store.firstDay();
         LocalDate end = Tracking.periodEnd(selected, month, LocalDate.now());
+        if (start.isAfter(end)) {
+            caption("No habits were tracked during this period. Add past entries on Today to include them.");
+            return;
+        }
         caption(start.format(DateTimeFormatter.ofPattern("d MMM")) + " - "
                 + end.format(DateTimeFormatter.ofPattern("d MMM yyyy")));
         Map<Long, double[]> totals = new LinkedHashMap<>();
@@ -860,7 +869,7 @@ public final class MainActivity extends Activity {
                 + "Only a backup you explicitly download leaves the app.\n\n"
                 + "Download a backup before uninstalling or changing phones.\n\n"
                 + "Starter goals are examples, not health advice. Choose targets appropriate for you.\n\n"
-                + "MORROW 1.8  /  Open-source under the MIT license.", 14, INK, false));
+                + "MORROW 1.9  /  Open-source under the MIT license.", 14, INK, false));
         page.addView(privacy, spaced());
     }
 
