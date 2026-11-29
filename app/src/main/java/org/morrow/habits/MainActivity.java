@@ -55,6 +55,7 @@ import java.util.Map;
 import java.util.ArrayList;
 
 public final class MainActivity extends Activity {
+    private static final String REPOSITORY_URL = "https://github.com/bavithiranhardy14/marrow";
     private AppTheme theme = AppTheme.DEFAULT;
     private int BG = theme.background;
     private int INK = theme.text;
@@ -785,6 +786,14 @@ public final class MainActivity extends Activity {
         appearance.addView(themeStripes(theme), spaced());
         appearance.addView(button("Choose color style", this::chooseTheme), spaced());
         page.addView(appearance, spaced());
+        LinearLayout community = panel(theme.surface);
+        community.addView(text("Build MORROW with us.", 22, INK, true));
+        community.addView(text(REPOSITORY_URL, 12, MUTED, false), spaced());
+        community.addView(primary("View repository / give a star", () -> openGitHub("")), spaced());
+        community.addView(button("Report issue / suggest feature", () -> openGitHub("/issues/new")), spaced());
+        community.addView(text("Opens GitHub in your browser. A GitHub account is needed to star or post.\n"
+                + "Do not share private diary entries or backup files in public issues.", 12, MUTED, false), spaced());
+        page.addView(community, spaced());
         LinearLayout transfer = panel(theme.surface);
         transfer.addView(text("Take your story\nwith you.", 25, INK, true));
         transfer.addView(text("One file. Your profile, habits, progress,\ndiary, theme and reminder settings.", 13, MUTED, false), spaced());
@@ -851,8 +860,17 @@ public final class MainActivity extends Activity {
                 + "Only a backup you explicitly download leaves the app.\n\n"
                 + "Download a backup before uninstalling or changing phones.\n\n"
                 + "Starter goals are examples, not health advice. Choose targets appropriate for you.\n\n"
-                + "MORROW 1.7  /  Open-source under the MIT license.", 14, INK, false));
+                + "MORROW 1.8  /  Open-source under the MIT license.", 14, INK, false));
         page.addView(privacy, spaced());
+    }
+
+    private void openGitHub(String path) {
+        String url = REPOSITORY_URL + path;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException e) {
+            error("No browser is available to open GitHub. You can use this URL:\n" + url, e);
+        }
     }
 
     private LinearLayout themeStripes(AppTheme palette) {
