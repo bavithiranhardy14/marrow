@@ -19,7 +19,7 @@ import android.widget.FrameLayout;
 import java.util.function.Consumer;
 
 final class RadialMenu extends FrameLayout {
-    private AppTheme theme = AppTheme.ORIGINAL;
+    private AppTheme theme = AppTheme.DEFAULT;
     private final String[] destinations = {"Today", "Diary", "Insights", "Settings"};
     private final Button[] items = new Button[4];
     private final Button circle;
@@ -59,7 +59,7 @@ final class RadialMenu extends FrameLayout {
         }
         circle = makeButton("Menu", 12);
         circle.setTextColor(Color.WHITE);
-        circle.setBackground(background(theme.accent, 28));
+        circle.setBackground(background(theme.menu, 28));
         circle.setContentDescription("Main menu. Hold, drag to a screen, then release. Or tap to expand.");
         circle.setOnClickListener(view -> expand(!expanded));
         circle.setOnTouchListener((view, event) -> gesture(event));
@@ -73,7 +73,7 @@ final class RadialMenu extends FrameLayout {
 
     void setTheme(AppTheme value) {
         theme = value;
-        circle.setBackground(background(theme.accent, 28));
+        circle.setBackground(background(theme.menu, 28));
         updateItems();
     }
 
@@ -105,6 +105,7 @@ final class RadialMenu extends FrameLayout {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(radius));
+        shape.setStroke(dp(2), theme.border);
         return new RippleDrawable(ColorStateList.valueOf((theme.text & 0x00FFFFFF) | 0x28000000), shape, null);
     }
 
@@ -186,7 +187,7 @@ final class RadialMenu extends FrameLayout {
             boolean active = i == highlighted;
             items[i].setBackground(background(active ? theme.accent
                     : destinations[i].equals(current) ? theme.soft : theme.surface, 34));
-            items[i].setTextColor(active ? Color.WHITE : theme.text);
+            items[i].setTextColor(active ? theme.onAccent : theme.text);
             items[i].setSelected(active);
         }
         invalidate();

@@ -37,7 +37,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             getTargetContext().deleteDatabase("morrow.db");
             ReminderReceiver.preferences(getTargetContext()).edit()
                     .putBoolean("permissionAsked", true).putBoolean("enabled", false)
-                    .putString("theme", AppTheme.ORIGINAL.id)
+                    .putString("theme", AppTheme.DEFAULT.id)
                     .putInt("hour", 21).putInt("minute", 0).commit();
             LocalDate today = LocalDate.now();
             HabitStore db = new HabitStore(getTargetContext());
@@ -333,18 +333,33 @@ public final class SmokeInstrumentation extends Instrumentation {
                 require(AppTheme.load(getTargetContext()) == palette, "Apply persists the selected theme");
                 require(((TextView) windowText("Your space.")).getCurrentTextColor() == palette.text,
                         "Settings uses the selected palette");
+                verifyBackdrop(windowText("Your space."), palette);
                 RadialMenu menu = widgetIn(activity.getWindow().getDecorView(), RadialMenu.class);
                 android.graphics.drawable.RippleDrawable background =
                         (android.graphics.drawable.RippleDrawable) findText(menu, "Menu").getBackground();
                 require(((android.graphics.drawable.GradientDrawable) background.getDrawable(0))
-                        .getColor().getDefaultColor() == palette.accent, "Circular menu uses the selected accent");
+                        .getColor().getDefaultColor() == palette.menu, "Circular menu uses the selected team colors");
                 navigate("Diary");
                 DiaryEditor diary = windowWidget(DiaryEditor.class);
                 require(diary.getCurrentTextColor() == palette.text, "Diary uses the selected palette");
-                if (palette == AppTheme.ORIGINAL) diary.setText("Theme changes keep my diary.");
+                verifyBackdrop(diary, palette);
+                if (palette == AppTheme.ALL.get(0)) diary.setText("Theme changes keep my diary.");
                 else require(diary.getText().toString().equals("Theme changes keep my diary."),
                         "Theme changes preserve diary text");
+                navigate("Insights");
+                require(((TextView) windowText("See how far\nyou've come.")).getCurrentTextColor() == palette.text,
+                        "Insights uses the selected palette");
+                verifyBackdrop(windowText("See how far\nyou've come."), palette);
                 navigate("Today");
+                verifyBackdrop(windowText("Your day, your pace."), palette);
+                View tile = (View) findDescription(activity.getWindow().getDecorView(), "Log Water").getParent();
+                require(((TextView) findText(tile, "Water")).getCurrentTextColor() == palette.tileText,
+                        "Contrasting tiles use their own readable foreground");
+                findDescription(activity.getWindow().getDecorView(), "Log Water").performClick();
+                TextView save = (TextView) windowText("Save progress");
+                require(save.getCurrentTextColor() == palette.onAccent,
+                        "Entry actions use the correct foreground for vibrant accents");
+                windowText("Cancel").performClick();
             });
             waitForIdleSync();
         }
@@ -360,6 +375,15 @@ public final class SmokeInstrumentation extends Instrumentation {
                     .getCurrentTextColor() == AppTheme.byId("rcb").text, "Reopened Today uses saved colors");
         });
         return reopened;
+    }
+
+    private void verifyBackdrop(View view, AppTheme palette) {
+        while (!(view.getBackground() instanceof TeamBackdrop) && view.getParent() instanceof View) {
+            view = (View) view.getParent();
+        }
+        require(view.getBackground() instanceof TeamBackdrop
+                && ((TeamBackdrop) view.getBackground()).theme == palette,
+                "Every page uses the selected team background");
     }
 
     private void verifyFileTransfer(Activity activity, HabitStore store, LocalDate today) throws Exception {
@@ -596,9 +620,16 @@ public final class SmokeInstrumentation extends Instrumentation {
         JSONObject legacy = new JSONObject(backup.toString());
         legacy.remove("appearance");
         Backup.restore(store, getTargetContext(), legacy);
-        require(AppTheme.load(getTargetContext()) == AppTheme.ORIGINAL
+        require(AppTheme.load(getTargetContext()) == AppTheme.DEFAULT
                 && Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString().equals(expectedTables),
-                "Older backups without appearance restore records with original colors");
+                "Older backups without appearance restore records with the default team style");
+        for (String retired : new String[]{"morrow", "real-madrid"}) {
+            legacy.put("appearance", new JSONObject().put("theme", retired));
+            Backup.restore(store, getTargetContext(), legacy);
+            require(AppTheme.load(getTargetContext()) == AppTheme.byId(retired)
+                    && Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString().equals(expectedTables),
+                    "Retired theme backups migrate without changing records");
+        }
         Backup.restore(store, getTargetContext(), backup);
         malformed = new JSONObject(backup.toString());
         malformed.getJSONObject("reminder").put("hour", 50);

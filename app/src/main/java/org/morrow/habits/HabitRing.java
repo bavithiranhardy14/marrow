@@ -16,7 +16,7 @@ final class HabitRing extends View {
         super(context);
         this.habit = habit;
         this.theme = theme;
-        icon = new HabitIcon(habit.title, theme.text);
+        icon = new HabitIcon(habit.title, theme.ring);
         setContentDescription(habit.done ? habit.title + ": goal completed"
                 : habit.title + ": " + (habit.type.equals(Habit.QUANTITY)
                 ? Tracking.number(habit.amount) + " of " + Tracking.number(habit.target) + " " + habit.unit
@@ -31,11 +31,11 @@ final class HabitRing extends View {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(4 * density);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setColor(AppTheme.blend(theme.text, theme.tileColor(habit.id), 0.86));
+        paint.setColor(AppTheme.blend(theme.ring, theme.tileColor(habit.id), 0.76));
         canvas.drawCircle(size / 2, size / 2, size / 2 - inset, paint);
         double fraction = habit.done ? 1 : habit.type.equals(Habit.QUANTITY)
                 ? Math.min(1, habit.amount / habit.target) : 0;
-        paint.setColor(theme.accent);
+        paint.setColor(theme.ring);
         if (fraction > 0) canvas.drawArc(inset, inset, size - inset, size - inset,
                 -90, (float) (360 * fraction), false, paint);
         if (habit.done) {

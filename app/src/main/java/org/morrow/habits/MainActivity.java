@@ -55,7 +55,7 @@ import java.util.Map;
 import java.util.ArrayList;
 
 public final class MainActivity extends Activity {
-    private AppTheme theme = AppTheme.ORIGINAL;
+    private AppTheme theme = AppTheme.DEFAULT;
     private int BG = theme.background;
     private int INK = theme.text;
     private int MUTED = theme.muted;
@@ -239,14 +239,20 @@ public final class MainActivity extends Activity {
         root.removeAllViews();
         LinearLayout brand = row();
         TextView name = text("morrow.", 26, INK, true);
+        android.text.SpannableString wordmark = new android.text.SpannableString("morrow.");
+        wordmark.setSpan(new android.text.style.ForegroundColorSpan(theme.accent), 6, 7, 0);
+        name.setText(wordmark);
         name.setLetterSpacing(-0.04f);
         brand.addView(name, new LinearLayout.LayoutParams(0, dp(58), 1));
-        TextView local = text("YOUR DAILY SPACE", 9, MUTED, true);
+        TextView local = text(theme.name.toUpperCase(Locale.ROOT) + "\nYOUR DAILY SPACE", 9, MUTED, true);
+        local.setMaxLines(2);
+        local.setEllipsize(android.text.TextUtils.TruncateAt.END);
         local.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         brand.addView(local, new LinearLayout.LayoutParams(dp(110), dp(58)));
         root.addView(brand);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
         page = column();
         page.setPadding(0, dp(6), 0, dp(88));
         scroll.addView(page);
@@ -288,10 +294,23 @@ public final class MainActivity extends Activity {
         MUTED = value.muted;
         GREEN = value.soft;
         PAPER = value.paper;
-        root.setBackgroundColor(BG);
+        root.setBackground(new TeamBackdrop(value));
         mainMenu.setTheme(value);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController controller = getWindow().getDecorView().getWindowInsetsController();
+            if (controller != null) {
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(value.dark ? 0 : light, light);
+            }
+        } else {
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            View decor = getWindow().getDecorView();
+            decor.setSystemUiVisibility(value.dark ? decor.getSystemUiVisibility() & ~light
+                    : decor.getSystemUiVisibility() | light);
+        }
     }
 
     private void menuExpansionChanged(boolean expanded) {
@@ -310,14 +329,18 @@ public final class MainActivity extends Activity {
 
     private void dateNavigation() {
         LinearLayout dates = row();
+        dates.setBackground(teamSurface(theme.surface, 16));
+        dates.setClipToOutline(true);
+        dates.setPadding(dp(1), dp(1), dp(1), dp(1));
         Button previous = button("<", () -> { selected = selected.minusDays(1); render(); });
+        previous.setBackground(ripple(theme.surface, 0));
         previous.setContentDescription("Previous day");
         LocalDate earliest = tab.equals("Diary") ? LocalDate.of(1900, 1, 1) : store.firstDay();
         previous.setEnabled(selected.isAfter(earliest));
         dates.addView(previous, new LinearLayout.LayoutParams(dp(48), dp(48)));
         String label = selected.equals(LocalDate.now()) ? "Today"
                 : selected.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"));
-        dates.addView(button(label, () -> {
+        Button chooseDate = button(label, () -> {
             DatePickerDialog picker = new DatePickerDialog(this, (view, year, month, day) -> {
                 selected = LocalDate.of(year, month + 1, day); render();
             }, selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
@@ -325,12 +348,15 @@ public final class MainActivity extends Activity {
                     java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
             picker.getDatePicker().setMaxDate(System.currentTimeMillis());
             picker.show();
-        }), new LinearLayout.LayoutParams(0, dp(48), 1));
+        });
+        chooseDate.setBackground(ripple(theme.surface, 0));
+        dates.addView(chooseDate, new LinearLayout.LayoutParams(0, dp(48), 1));
         Button next = button(">", () -> { selected = selected.plusDays(1); render(); });
+        next.setBackground(ripple(theme.surface, 0));
         next.setContentDescription("Next day");
         next.setEnabled(selected.isBefore(LocalDate.now()));
         dates.addView(next, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        page.addView(dates);
+        page.addView(dates, spaced());
     }
 
     private void board() {
@@ -351,26 +377,26 @@ public final class MainActivity extends Activity {
         List<Habit> habits = store.day(selected);
         int complete = 0;
         for (Habit habit : habits) if (habit.done) complete++;
-        LinearLayout summary = panel(theme.accent);
+        LinearLayout summary = panel(theme.surface);
         summary.setPadding(dp(16), dp(12), dp(16), dp(8));
         LinearLayout momentum = row();
         LinearLayout count = column();
         count.addView(text(selected.equals(LocalDate.now()) ? "TODAY'S MOMENTUM" : "THIS DAY'S MOMENTUM",
-                10, GREEN, true));
-        count.addView(text(complete + " / " + habits.size() + " completed", 20, Color.WHITE, true));
+                10, theme.highlight, true));
+        count.addView(text(complete + " / " + habits.size() + " completed", 20, INK, true));
         momentum.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
         TextView percent = text((habits.isEmpty() ? 0 : Math.round(100f * complete / habits.size()))
-                + "%", 24, GREEN, true);
+                + "%", 24, theme.highlight, true);
         momentum.addView(percent);
         summary.addView(momentum);
-        progress(summary, complete, habits.size(), GREEN);
+        progress(summary, complete, habits.size(), theme.highlight);
         page.addView(summary, spaced());
 
-        TextView drop = text("Drop here to check in", 12, INK, true);
+        TextView drop = text("Drop here to check in", 12, theme.onAccent, true);
         drop.setGravity(Gravity.CENTER);
         drop.setMinimumHeight(dp(48));
         drop.setPadding(dp(12), dp(10), dp(12), dp(10));
-        drop.setBackground(shape(GREEN, 18));
+        drop.setBackground(shape(theme.accent, 18));
         drop.setContentDescription("Habit check-in drop target");
         drop.setOnDragListener((view, event) -> {
             if (!(event.getLocalState() instanceof Habit)) return false;
@@ -378,11 +404,11 @@ public final class MainActivity extends Activity {
                 case DragEvent.ACTION_DRAG_STARTED:
                     return true;
                 case DragEvent.ACTION_DRAG_ENTERED:
-                    drop.setBackground(shape(AppTheme.blend(GREEN, theme.stripe, 0.2), 18));
+                    drop.setBackground(teamSurface(theme.accent, 18));
                     return true;
                 case DragEvent.ACTION_DRAG_EXITED:
                 case DragEvent.ACTION_DRAG_ENDED:
-                    drop.setBackground(shape(GREEN, 18));
+                    drop.setBackground(shape(theme.accent, 18));
                     return true;
                 case DragEvent.ACTION_DROP:
                     checkIn((Habit) event.getLocalState());
@@ -417,7 +443,8 @@ public final class MainActivity extends Activity {
 
     private LinearLayout habitCard(Habit habit) {
         LinearLayout card = panel(theme.tileColor(habit.id));
-        card.setBackground(ripple(theme.tileColor(habit.id), 26));
+        card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22000000),
+                teamSurface(theme.tileColor(habit.id), 26), shape(Color.WHITE, 26)));
         card.setPadding(dp(12), dp(12), dp(12), dp(12));
         card.setTag(habit.id);
         LinearLayout heading = row();
@@ -425,10 +452,11 @@ public final class MainActivity extends Activity {
         heading.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         Button more = button("...", () -> habitMenu(habit));
         more.setContentDescription("Options for " + habit.title);
-        more.setBackground(ripple(AppTheme.blend(theme.tileColor(habit.id), theme.surface, 0.5), 16));
+        more.setBackground(ripple(AppTheme.blend(theme.tileColor(habit.id), Color.WHITE, 0.65), 16));
+        more.setTextColor(theme.tileText);
         heading.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
         card.addView(heading);
-        TextView title = text(habit.title, 16, INK, true);
+        TextView title = text(habit.title, 16, theme.tileText, true);
         title.setMinLines(2);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -438,7 +466,7 @@ public final class MainActivity extends Activity {
         TextView detail = text(habit.type.equals(Habit.QUANTITY)
                 ? Tracking.number(habit.amount) + " / " + Tracking.number(habit.target) + " " + habit.unit
                 : habit.done ? "Recorded" : habit.type.equals(Habit.NOTE) ? "Food / activity notes" : "Daily check-in",
-                12, INK, false);
+                12, theme.tileMuted, false);
         detail.setMaxLines(2);
         detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(detail);
@@ -447,9 +475,9 @@ public final class MainActivity extends Activity {
                 : habit.type.equals(Habit.QUANTITY) ? "Add amount"
                 : habit.type.equals(Habit.NOTE) ? "Add details" : "Check in", () -> checkIn(habit));
         log.setContentDescription("Log " + habit.title);
-        log.setTextColor(habit.done ? Color.WHITE : INK);
+        log.setTextColor(habit.done ? theme.onAccent : theme.tileText);
         log.setBackground(ripple(habit.done ? theme.accent
-                : AppTheme.blend(theme.tileColor(habit.id), theme.surface, 0.65), 14));
+                : AppTheme.blend(theme.tileColor(habit.id), Color.WHITE, 0.65), 14));
         LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(-1, dp(48));
         logParams.topMargin = dp(10);
         card.addView(log, logParams);
@@ -552,7 +580,7 @@ public final class MainActivity extends Activity {
                         boolean active = Math.abs(value - amounts[i]) < 0.0000001;
                         chips[i].setSelected(active);
                         chips[i].setBackground(ripple(active ? theme.accent : BG, 16));
-                        chips[i].setTextColor(active ? Color.WHITE : INK);
+                        chips[i].setTextColor(active ? theme.onAccent : INK);
                     }
                 }
                 @Override public void afterTextChanged(Editable editable) {}
@@ -718,10 +746,10 @@ public final class MainActivity extends Activity {
             line.setOnClickListener(view -> { selected = chosen; tab = "Today"; render(); });
             daily.addView(line, spaced());
         }
-        LinearLayout score = panel(theme.accent);
+        LinearLayout score = panel(theme.surface);
         int percent = possible == 0 ? 0 : Math.round(100f * done / possible);
-        score.addView(text(percent + "%", 40, GREEN, true));
-        score.addView(text(done + " of " + possible + " habit-days completed", 15, Color.WHITE, false));
+        score.addView(text(percent + "%", 40, theme.highlight, true));
+        score.addView(text(done + " of " + possible + " habit-days completed", 15, INK, false));
         page.addView(score, spaced());
         caption("Only days since you started count, through today.\nArchived habits count on their earlier active days.");
         page.addView(text("By habit", 22, INK, true), spaced());
@@ -755,9 +783,9 @@ public final class MainActivity extends Activity {
         appearance.addView(themeStripes(theme), spaced());
         appearance.addView(button("Choose color style", this::chooseTheme), spaced());
         page.addView(appearance, spaced());
-        LinearLayout transfer = panel(theme.accent);
-        transfer.addView(text("Take your story\nwith you.", 25, Color.WHITE, true));
-        transfer.addView(text("One file. Your profile, habits, progress,\ndiary, theme and reminder settings.", 13, GREEN, false), spaced());
+        LinearLayout transfer = panel(theme.surface);
+        transfer.addView(text("Take your story\nwith you.", 25, INK, true));
+        transfer.addView(text("One file. Your profile, habits, progress,\ndiary, theme and reminder settings.", 13, MUTED, false), spaced());
         transfer.addView(button("Download backup", () -> new AlertDialog.Builder(this)
                 .setTitle("Save your complete backup")
                 .setMessage("The JSON file includes your name, date of birth and diary. It is not encrypted. "
@@ -821,7 +849,7 @@ public final class MainActivity extends Activity {
                 + "Only a backup you explicitly download leaves the app.\n\n"
                 + "Download a backup before uninstalling or changing phones.\n\n"
                 + "Starter goals are examples, not health advice. Choose targets appropriate for you.\n\n"
-                + "MORROW 1.5  /  Open-source under the MIT license.", 14, INK, false));
+                + "MORROW 1.6  /  Open-source under the MIT license.", 14, INK, false));
         page.addView(privacy, spaced());
     }
 
@@ -837,6 +865,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout themePreview(AppTheme palette) {
         LinearLayout preview = panel(palette.background);
+        preview.setBackground(new TeamBackdrop(palette));
         preview.setContentDescription("Theme preview: " + palette.name);
         preview.addView(themeStripes(palette));
         preview.addView(text(palette.name + " rhythm", 20, palette.text, true), spaced());
@@ -845,9 +874,12 @@ public final class MainActivity extends Activity {
                 new Habit(1, "Water", Habit.QUANTITY, 2, "liters", 1, "", false),
                 new Habit(4, "Sleep", Habit.QUANTITY, 8, "hours", 8, "", true)}) {
             LinearLayout tile = panel(palette.tileColor(habit.id));
+            GradientDrawable tileBackground = shape(palette.tileColor(habit.id), 26);
+            tileBackground.setStroke(dp(1), palette.border);
+            tile.setBackground(tileBackground);
             tile.setPadding(dp(10), dp(10), dp(10), dp(10));
             tile.addView(new HabitRing(this, habit, palette), new LinearLayout.LayoutParams(dp(48), dp(48)));
-            tile.addView(text(habit.title, 14, palette.text, true));
+            tile.addView(text(habit.title, 14, palette.tileText, true));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
             if (habit.id == 1) params.setMarginEnd(dp(10));
             tiles.addView(tile, params);
@@ -1241,7 +1273,7 @@ public final class MainActivity extends Activity {
     private Button primary(String label, Runnable click) {
         Button button = button(label, click);
         button.setBackground(ripple(theme.accent, 20));
-        button.setTextColor(Color.WHITE);
+        button.setTextColor(theme.onAccent);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setMinimumHeight(dp(54));
         return button;
@@ -1262,7 +1294,8 @@ public final class MainActivity extends Activity {
 
     private Dialog sheet(String title, LinearLayout form, LinearLayout footer) {
         Dialog dialog = footer == null ? new Dialog(this)
-                : new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+                : new Dialog(this, theme.dark ? android.R.style.Theme_Material_NoActionBar
+                : android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout container = column();
         container.setBackground(shape(PAPER, 30));
         container.setClipToOutline(true);
@@ -1337,8 +1370,14 @@ public final class MainActivity extends Activity {
     private LinearLayout panel(int color) {
         LinearLayout layout = column();
         layout.setPadding(dp(20), dp(20), dp(20), dp(20));
-        layout.setBackground(shape(color, 26));
+        layout.setBackground(teamSurface(color, 26));
         return layout;
+    }
+
+    private GradientDrawable teamSurface(int color, int radius) {
+        GradientDrawable background = shape(color, radius);
+        background.setStroke(dp(1), theme.border);
+        return background;
     }
 
     private LinearLayout.LayoutParams spaced() {

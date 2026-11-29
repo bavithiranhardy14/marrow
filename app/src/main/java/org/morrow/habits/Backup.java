@@ -198,7 +198,7 @@ final class Backup {
         SharedPreferences prefs = ReminderReceiver.preferences(context);
         int oldHour = prefs.getInt("hour", 21), oldMinute = prefs.getInt("minute", 0);
         boolean oldEnabled = prefs.getBoolean("enabled", true);
-        String oldTheme = prefs.getString("theme", AppTheme.ORIGINAL.id);
+        String oldTheme = prefs.getString("theme", AppTheme.DEFAULT.id);
         boolean settingsChanged = false;
         boolean success = false;
         db.beginTransaction();
@@ -231,7 +231,7 @@ final class Backup {
                     "Entry precedes habit creation.");
             JSONObject reminder = checked.getJSONObject("reminder");
             String theme = checked.has("appearance")
-                    ? checked.getJSONObject("appearance").getString("theme") : AppTheme.ORIGINAL.id;
+                    ? AppTheme.byId(checked.getJSONObject("appearance").getString("theme")).id : AppTheme.DEFAULT.id;
             settingsChanged = true;
             if (!prefs.edit().putInt("hour", reminder.getInt("hour")).putInt("minute", reminder.getInt("minute"))
                     .putBoolean("enabled", reminder.getBoolean("enabled")).putString("theme", theme).commit()) {

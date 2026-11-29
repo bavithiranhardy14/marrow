@@ -5,7 +5,7 @@ ads, analytics, backend, Azure, or cloud backup. MIT licensed.
 
 ## Install
 
-**[Download the latest APK — MORROW 1.5](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.5.apk)**
+**[Download the latest APK — MORROW 1.6](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.6.apk)**
 
 The download is the release-signed APK. Open it on Android 8.0
 or newer to install. Android may ask you
@@ -15,7 +15,7 @@ When updating, install over the existing app without uninstalling to keep
 your habits and diary.
 
 Prefer to build it yourself? Follow **Build and verify** below to generate
-`dist/MORROW-1.5.apk`.
+`dist/MORROW-1.6.apk`.
 
 ## Use
 
@@ -34,7 +34,7 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
 - Change your name, goal or birth date using **Settings > Edit profile**.
   Leave the birth date unset or clear it if you prefer not to store it.
 - Updating from 1.0 asks for a local profile without changing existing habits
-  or entries. Install 1.5 over earlier versions **without uninstalling** to keep your data.
+  or entries. Install 1.6 over earlier versions **without uninstalling** to keep your data.
 - Start with water, green vegetables, exercise, sleep, five-minute meditation,
   limit sugar, and antioxidant foods.
 - Today uses a soft-colored **bento grid** with habit icons and progress rings.
@@ -44,11 +44,18 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
 - Tap a tile, **Add amount**, **Add details** or **Check in**, or long-press a tile
   and drag it onto **Drop here to check in**. Dragging opens an entry; it never
   invents progress. Completing a goal gives a subtle fade and haptic feedback.
-- **Settings > Appearance > Choose color style** offers the original MORROW
-  palette and Barcelona-, Real Madrid-, CSK- and RCB-inspired colors. Tap a
+- **Settings > Appearance > Choose color style** offers only four
+  Barcelona-, Manchester United-, CSK- and RCB-inspired styles. Tap a
   palette for a live preview, then **Apply theme**. Cancel leaves your saved
   style unchanged. Backgrounds, tiles, forms, diary and the circular menu use
   your colors, which stay saved after reopening and transfer with your backup.
+  RCB uses a deep red background, bright red actions and gold trim; Barcelona
+  uses navy/burgundy with yellow accents; CSK uses clean white, yellow and blue;
+  Manchester United uses white, red and black. Contrasting habit tiles, original
+  corner stripes and a team label make the selected style easy to recognize.
+  All pages, entry sheets, previews and the circular menu follow the selection.
+  CSK is the default. The retired MORROW style migrates to CSK and Real Madrid
+  migrates to Manchester United, including when restoring older backups.
   These are independent color inspirations, not official team products;
   no team logos or licensed jersey artwork are included.
 - **Add habit** is available on Today and Settings. Give it a name and choose
@@ -108,7 +115,7 @@ uses Android's system file picker without broad storage permissions.
 Files are limited to 32 MB; an oversized file reports an error.
 The JSON envelope has `format: "MORROW"`, `version: 1`, `exportedAt`, `tables`
 and `reminder`, plus `appearance.theme` in newer backups. Older backups without
-appearance restore successfully using the original MORROW colors.
+appearance restore successfully using the default CSK style.
 Restore expects the complete MORROW-generated format, not
 arbitrary JSON or a CSV file.
 
@@ -140,7 +147,7 @@ For a verified, signed release on Windows:
 .\build-apk.ps1 -Offline
 ```
 
-This runs tests/lint and writes `dist/MORROW-1.5.apk`. It creates a private
+This runs tests/lint and writes `dist/MORROW-1.6.apk`. It creates a private
 signing key outside the workspace at `%USERPROFILE%\.morrow\signing`.
 Its password is encrypted with Windows DPAPI for your current user.
 Keep that directory and your Windows user profile for signing future updates;
