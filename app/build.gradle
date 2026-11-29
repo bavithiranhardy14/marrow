@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'org.morrow.habits'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'org.morrow.habits'
+        minSdk 26
+        targetSdk 36
+        versionCode 5
+        versionName '1.4'
+        testInstrumentationRunner 'org.morrow.habits.SmokeInstrumentation'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
