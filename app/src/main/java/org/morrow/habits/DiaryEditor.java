@@ -11,12 +11,12 @@ import android.widget.EditText;
 final class DiaryEditor extends EditText {
     private final Paint rule = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    DiaryEditor(Context context) {
+    DiaryEditor(Context context, AppTheme theme) {
         super(context);
         float density = getResources().getDisplayMetrics().density;
         setBackgroundColor(Color.TRANSPARENT);
-        setTextColor(Color.rgb(48, 64, 50));
-        setHintTextColor(Color.rgb(126, 133, 116));
+        setTextColor(theme.text);
+        setHintTextColor(theme.muted);
         setTypeface(Typeface.create("serif", Typeface.NORMAL));
         setTextSize(19);
         setLineSpacing(12 * density, 1);
@@ -27,7 +27,7 @@ final class DiaryEditor extends EditText {
         setMinLines(12);
         setHint("Dear diary,\nWhat made today yours?");
         setContentDescription("Daily diary entry");
-        rule.setColor(Color.rgb(221, 221, 205));
+        rule.setColor(theme.border);
         rule.setStrokeWidth(density);
     }
 

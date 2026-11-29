@@ -7,4 +7,33 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">#F6F5EF</item>
     </style>
+    <style name="DarkTeamTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="BarcelonaTheme" parent="DarkTeamTheme">
+        <item name="android:colorAccent">#FFCF24</item>
+        <item name="android:windowBackground">#06112A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorBackground">#0D2147</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#DAE4FF</item>
+    </style>
+    <style name="UnitedTheme" parent="AppTheme">
+        <item name="android:colorAccent">#D00017</item>
+        <item name="android:windowBackground">#FFFAFA</item>
+    </style>
+    <style name="CskTheme" parent="AppTheme">
+        <item name="android:colorAccent">#0057A7</item>
+        <item name="android:windowBackground">#FFFEF8</item>
+    </style>
+    <style name="RcbTheme" parent="DarkTeamTheme">
+        <item name="android:colorAccent">#D00017</item>
+        <item name="android:windowBackground">#21080D</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorBackground">#3B0D16</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#FFE0D8</item>
+    </style>
 </resources>

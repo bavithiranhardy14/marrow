@@ -37,6 +37,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             getTargetContext().deleteDatabase("morrow.db");
             ReminderReceiver.preferences(getTargetContext()).edit()
                     .putBoolean("permissionAsked", true).putBoolean("enabled", false)
+                    .putString("theme", AppTheme.DEFAULT.id)
                     .putInt("hour", 21).putInt("minute", 0).commit();
             LocalDate today = LocalDate.now();
             HabitStore db = new HabitStore(getTargetContext());
@@ -87,17 +88,32 @@ public final class SmokeInstrumentation extends Instrumentation {
             navigationActivity = activity;
             waitForIdleSync();
             SystemClock.sleep(1000);
+            activity = verifyAppearance(activity);
+            final Activity boardActivity = activity;
             verifyRadialGesture(activity);
-            int[] source = new int[2], target = new int[2];
+            int[] source = new int[2], target = new int[2], tileBefore = new int[2];
             runOnMainSync(() -> {
-                ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-                require(findText(decor, "To do  /  7") != null, "To do board rendered");
+                ViewGroup decor = (ViewGroup) boardActivity.getWindow().getDecorView();
+                require(findText(decor, "Daily lineup  /  7") != null, "Bento board rendered");
                 View cardButton = findDescription(decor, "Log Water");
                 require(cardButton != null, "Water has accessible logging action");
                 View card = (View) cardButton.getParent();
                 require(card.isLongClickable(), "Card supports drag gesture");
-                View drop = findText(decor, "COMPLETED  /  Drop a habit here");
-                require(drop != null, "Completed drop panel exists");
+                card.getLocationOnScreen(tileBefore);
+                View vegetableTile = (View) findDescription(decor, "Log Green vegetables").getParent();
+                int[] beside = new int[2];
+                vegetableTile.getLocationOnScreen(beside);
+                require(beside[0] >= tileBefore[0] + card.getWidth() && beside[1] == tileBefore[1],
+                        "First two habits share a two-column row");
+                View scroll = widgetIn(decor, android.widget.ScrollView.class);
+                View menu = findText(widgetIn(decor, RadialMenu.class), "Menu");
+                int[] scrollPosition = new int[2], menuPosition = new int[2];
+                scroll.getLocationOnScreen(scrollPosition);
+                menu.getLocationOnScreen(menuPosition);
+                require(scrollPosition[1] + scroll.getHeight() <= menuPosition[1],
+                        "Floating menu stays clear of scrollable habit controls");
+                View drop = findDescription(decor, "Habit check-in drop target");
+                require(drop != null, "Check-in drop panel exists");
                 card.getLocationOnScreen(source);
                 source[0] += card.getWidth() / 3;
                 source[1] += 25;
@@ -128,7 +144,17 @@ public final class SmokeInstrumentation extends Instrumentation {
             long tap = SystemClock.uptimeMillis();
             pointer(tap, MotionEvent.ACTION_DOWN, inputPosition[0], inputPosition[1]);
             pointer(tap, MotionEvent.ACTION_UP, inputPosition[0], inputPosition[1]);
-            SystemClock.sleep(1000);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                long keyboardDeadline = SystemClock.uptimeMillis() + 5000;
+                boolean[] keyboard = {false};
+                do {
+                    runOnMainSync(() -> {
+                        EditText input = findInput("Amount to add (liters)");
+                        keyboard[0] = input.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime());
+                    });
+                    if (!keyboard[0]) SystemClock.sleep(50);
+                } while (!keyboard[0] && SystemClock.uptimeMillis() < keyboardDeadline);
+            } else SystemClock.sleep(1000);
             waitForIdleSync();
             runOnMainSync(() -> {
                 require(windowText("Daily check-in") != null, "Real drag opens check-in form");
@@ -162,7 +188,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             HabitStore verify = new HabitStore(getTargetContext());
             require(verify.day(today).get(0).amount == 1 && !verify.day(today).get(0).done,
                     "Drag plus incremental entry stays in To do");
-            runOnMainSync(() -> findDescription(activity.getWindow().getDecorView(), "Log Water").performClick());
+            runOnMainSync(() -> findDescription(boardActivity.getWindow().getDecorView(), "Log Water").performClick());
             waitForIdleSync();
             runOnMainSync(() -> {
                 View previous = windowText("Previous entries");
@@ -185,7 +211,14 @@ public final class SmokeInstrumentation extends Instrumentation {
             });
             waitForIdleSync();
             require(verify.day(today).get(0).done, "Second UI entry completes water");
-            runOnMainSync(() -> findDescription(activity.getWindow().getDecorView(), "Log Green vegetables").performClick());
+            runOnMainSync(() -> {
+                View tile = (View) findDescription(boardActivity.getWindow().getDecorView(), "Log Water").getParent();
+                int[] position = new int[2];
+                tile.getLocationOnScreen(position);
+                require(position[0] == tileBefore[0] && position[1] == tileBefore[1],
+                        "Completed habit stays in its original tile position");
+                findDescription(boardActivity.getWindow().getDecorView(), "Log Green vegetables").performClick();
+            });
             waitForIdleSync();
             runOnMainSync(() -> {
                 EditText details = findInput("What did you eat or do? (required)");
@@ -199,8 +232,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             require(!verify.day(today).get(1).done && verify.day(today).get(1).notes.isEmpty(),
                     "Cancel does not persist draft details");
             runOnMainSync(() -> {
-                View decor = activity.getWindow().getDecorView();
-                require(findText(decor, "Completed  /  1") != null, "Completed lane updated");
+                View decor = boardActivity.getWindow().getDecorView();
+                require(findText(decor, "1 / 7 completed") != null, "Completed count updated without regrouping tiles");
                 navigate("Insights");
                 require(findText(decor, "14%") != null, "Weekly summary reflects one of seven");
                 findText(decor, "Monthly").performClick();
@@ -224,7 +257,7 @@ public final class SmokeInstrumentation extends Instrumentation {
                 navigate("Today");
                 require(verify.diary(today).endsWith("Grateful for the little things."),
                         "Leaving diary saves new writing without an explicit Save tap");
-                findDescription(activity.getWindow().getDecorView(), "Add habit").performClick();
+                findDescription(boardActivity.getWindow().getDecorView(), "Add habit").performClick();
             });
             waitForIdleSync();
             runOnMainSync(() -> {
@@ -237,9 +270,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             verify.saveDiary(today.minusDays(1), "Yesterday's separate page.");
             require(!verify.diary(today).equals(verify.diary(today.minusDays(1))), "Diary dates remain separate");
             verifyTransfer(verify, today);
-            verifyFileTransfer(activity, verify, today);
+            verifyFileTransfer(boardActivity, verify, today);
             verify.close();
-            runOnMainSync(activity::finish);
+            runOnMainSync(boardActivity::finish);
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 getUiAutomation().grantRuntimePermission(getTargetContext().getPackageName(),
                         android.Manifest.permission.POST_NOTIFICATIONS);
@@ -251,6 +284,9 @@ public final class SmokeInstrumentation extends Instrumentation {
             new ReminderReceiver().onReceive(getTargetContext(), new Intent(ReminderReceiver.ACTION));
             android.app.NotificationManager notifications =
                     getTargetContext().getSystemService(android.app.NotificationManager.class);
+            long deliveryDeadline = SystemClock.uptimeMillis() + 3000;
+            while (notifications.getActiveNotifications().length == 0
+                    && SystemClock.uptimeMillis() < deliveryDeadline) SystemClock.sleep(50);
             require(notifications.getActiveNotifications().length == 1, "Local reminder notification appears");
             notifications.cancel(7);
             long notificationDeadline = SystemClock.uptimeMillis() + 3000;
@@ -266,6 +302,88 @@ public final class SmokeInstrumentation extends Instrumentation {
             result.putString("stream", android.util.Log.getStackTraceString(failure));
             finish(Activity.RESULT_CANCELED, result);
         }
+    }
+
+    private Activity verifyAppearance(Activity activity) {
+        for (AppTheme palette : AppTheme.ALL) {
+            AppTheme before = AppTheme.load(getTargetContext());
+            runOnMainSync(() -> {
+                navigate("Settings");
+                windowText("Choose color style").performClick();
+            });
+            waitForIdleSync();
+            runOnMainSync(() -> {
+                View choice = findDescription(windowText("Wear your colors.").getRootView(),
+                        "Preview " + palette.name + " theme");
+                choice.performClick();
+                TextView preview = (TextView) windowText(palette.name + " rhythm");
+                require(choice.isSelected() && preview.getCurrentTextColor() == palette.text,
+                        "Theme preview changes immediately");
+                require(AppTheme.load(getTargetContext()) == before, "Preview does not change saved appearance");
+                windowText("Cancel").performClick();
+            });
+            waitForIdleSync();
+            require(AppTheme.load(getTargetContext()) == before, "Cancel preserves previous appearance");
+            runOnMainSync(() -> windowText("Choose color style").performClick());
+            waitForIdleSync();
+            runOnMainSync(() -> {
+                findDescription(windowText("Wear your colors.").getRootView(),
+                        "Preview " + palette.name + " theme").performClick();
+                windowText("Apply theme").performClick();
+                require(AppTheme.load(getTargetContext()) == palette, "Apply persists the selected theme");
+                require(((TextView) windowText("Your space.")).getCurrentTextColor() == palette.text,
+                        "Settings uses the selected palette");
+                verifyBackdrop(windowText("Your space."), palette);
+                RadialMenu menu = widgetIn(activity.getWindow().getDecorView(), RadialMenu.class);
+                android.graphics.drawable.RippleDrawable background =
+                        (android.graphics.drawable.RippleDrawable) findText(menu, "Menu").getBackground();
+                require(((android.graphics.drawable.GradientDrawable) background.getDrawable(0))
+                        .getColor().getDefaultColor() == palette.menu, "Circular menu uses the selected team colors");
+                navigate("Diary");
+                DiaryEditor diary = windowWidget(DiaryEditor.class);
+                require(diary.getCurrentTextColor() == palette.text, "Diary uses the selected palette");
+                verifyBackdrop(diary, palette);
+                if (palette == AppTheme.ALL.get(0)) diary.setText("Theme changes keep my diary.");
+                else require(diary.getText().toString().equals("Theme changes keep my diary."),
+                        "Theme changes preserve diary text");
+                navigate("Insights");
+                require(((TextView) windowText("See how far\nyou've come.")).getCurrentTextColor() == palette.text,
+                        "Insights uses the selected palette");
+                verifyBackdrop(windowText("See how far\nyou've come."), palette);
+                navigate("Today");
+                verifyBackdrop(windowText("Your day, your pace."), palette);
+                View tile = (View) findDescription(activity.getWindow().getDecorView(), "Log Water").getParent();
+                require(((TextView) findText(tile, "Water")).getCurrentTextColor() == palette.tileText,
+                        "Contrasting tiles use their own readable foreground");
+                findDescription(activity.getWindow().getDecorView(), "Log Water").performClick();
+                TextView save = (TextView) windowText("Save progress");
+                require(save.getCurrentTextColor() == palette.onAccent,
+                        "Entry actions use the correct foreground for vibrant accents");
+                windowText("Cancel").performClick();
+            });
+            waitForIdleSync();
+        }
+        runOnMainSync(activity::finish);
+        waitForIdleSync();
+        Activity reopened = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        navigationActivity = reopened;
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            require(AppTheme.load(getTargetContext()).id.equals("rcb"), "Appearance survives reopening");
+            require(((TextView) findText(reopened.getWindow().getDecorView(), "Your day, your pace."))
+                    .getCurrentTextColor() == AppTheme.byId("rcb").text, "Reopened Today uses saved colors");
+        });
+        return reopened;
+    }
+
+    private void verifyBackdrop(View view, AppTheme palette) {
+        while (!(view.getBackground() instanceof TeamBackdrop) && view.getParent() instanceof View) {
+            view = (View) view.getParent();
+        }
+        require(view.getBackground() instanceof TeamBackdrop
+                && ((TeamBackdrop) view.getBackground()).theme == palette,
+                "Every page uses the selected team background");
     }
 
     private void verifyFileTransfer(Activity activity, HabitStore store, LocalDate today) throws Exception {
@@ -289,6 +407,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             require(exported.getJSONObject("tables").toString().equals(
                     Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString()),
                     "Downloaded JSON contains complete local data");
+            require(exported.getJSONObject("appearance").getString("theme").equals(AppTheme.load(getTargetContext()).id),
+                    "Downloaded backup includes selected theme");
             store.saveDiary(today, "Will be replaced from exported file.");
             runOnMainSync(() -> ((MainActivity) activity).onActivityResult(41, Activity.RESULT_OK, new Intent().setData(uri)));
             waitForWindow("Replace and restore", true);
@@ -316,11 +436,11 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
 
     private void verifyProfileSetup(LocalDate today) {
-        Activity setup = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Activity[] setup = {startActivitySync(new Intent(getTargetContext(), MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))};
         waitForIdleSync();
         runOnMainSync(() -> {
-            View decor = setup.getWindow().getDecorView();
+            View decor = setup[0].getWindow().getDecorView();
             require(findText(decor, "Start my MORROW") != null, "First launch requires local setup");
             require(windowWidget(RadialMenu.class).getVisibility() == View.GONE, "Main menu hidden until setup");
             findText(decor, "Start my MORROW").performClick();
@@ -338,7 +458,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
         waitForIdleSync();
         runOnMainSync(() -> {
-            View decor = setup.getWindow().getDecorView();
+            View decor = setup[0].getWindow().getDecorView();
             require(findText(decor, "29 Nov 2000  /  Age: "
                     + Profile.age(LocalDate.of(2000, 11, 29), today)) != null, "Age displayed from DOB");
             findText(decor, "Reminder time   21:00").performClick();
@@ -353,9 +473,49 @@ public final class SmokeInstrumentation extends Instrumentation {
         });
         waitForIdleSync();
         runOnMainSync(() -> {
-            View decor = setup.getWindow().getDecorView();
+            View decor = setup[0].getWindow().getDecorView();
             CheckBox choice = (CheckBox) findText(decor, "Limit sugar");
             choice.setChecked(false);
+            require(findText(decor, "Your color style") != null, "First-time setup offers team colors");
+            findText(decor, "Choose color style").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            View picker = windowText("Wear your colors.").getRootView();
+            findDescription(picker, "Preview RCB theme").performClick();
+            windowText("Apply theme").performClick();
+            require(AppTheme.load(getTargetContext()) == AppTheme.DEFAULT,
+                    "Onboarding theme selection stays unsaved until profile submission");
+            require(findInput("Your name (required)").getText().toString().equals("Sam")
+                    && findInput("Personal goal (optional)").getText().toString().equals("Feel healthier"),
+                    "Choosing colors preserves typed profile details");
+            View decor = setup[0].getWindow().getDecorView();
+            require(findText(decor, "RCB rhythm") != null, "Onboarding displays the chosen live preview");
+            findText(decor, "Choose color style").performClick();
+        });
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            findDescription(windowText("Wear your colors.").getRootView(), "Preview Barcelona theme").performClick();
+            windowText("Cancel").performClick();
+            require(findText(setup[0].getWindow().getDecorView(), "RCB rhythm") != null,
+                    "Cancel preserves the onboarding theme draft");
+        });
+        ActivityMonitor monitor = addMonitor(MainActivity.class.getName(), null, false);
+        try {
+            runOnMainSync(setup[0]::recreate);
+            Activity recreated = waitForMonitorWithTimeout(monitor, 5000);
+            require(recreated != null, "Onboarding activity recreated");
+            setup[0] = recreated;
+        } finally {
+            removeMonitor(monitor);
+        }
+        waitForIdleSync();
+        runOnMainSync(() -> {
+            View decor = setup[0].getWindow().getDecorView();
+            require(findText(decor, "RCB rhythm") != null, "Theme draft survives activity recreation");
+            require(findText(decor, "Reminder time   20:30") != null
+                    && !((CheckBox) findText(decor, "Limit sugar")).isChecked(),
+                    "Theme selection and recreation preserve reminder and starter drafts");
             findText(decor, "Start my MORROW").performClick();
         });
         waitForIdleSync();
@@ -367,7 +527,8 @@ public final class SmokeInstrumentation extends Instrumentation {
                 && ReminderReceiver.preferences(getTargetContext()).getInt("minute", 0) == 30,
                 "Chosen reminder time persisted");
         require(verify.day(today).size() == 6, "Starter habit selection applied");
-        runOnMainSync(setup::finish);
+        require(AppTheme.load(getTargetContext()) == AppTheme.RCB, "First-time profile saves the selected theme");
+        runOnMainSync(setup[0]::finish);
         Activity reopened = startActivitySync(new Intent(getTargetContext(), MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         navigationActivity = reopened;
@@ -375,13 +536,17 @@ public final class SmokeInstrumentation extends Instrumentation {
         runOnMainSync(() -> {
             View decor = reopened.getWindow().getDecorView();
             require(findText(decor, "Start my MORROW") == null, "Setup not repeated on reopen");
+            verifyBackdrop(findText(decor, "Your day, your pace."), AppTheme.RCB);
             navigate("Settings");
             findText(decor, "Edit profile").performClick();
+            require(findText(reopened.getWindow().getDecorView(), "Your color style") == null,
+                    "Profile editing does not repeat onboarding theme selection");
             findInput("Your name (required)").setText("Alex");
             findText(decor, "Save profile").performClick();
         });
         require(verify.profile().name.equals("Alex") && verify.day(today).size() == 6,
                 "Editing profile preserves selected habits");
+        require(AppTheme.load(getTargetContext()) == AppTheme.RCB, "Profile editing preserves the selected theme");
         verify.saveProfile("Alex", "", "2000-11-29", Collections.emptyList());
         require(verify.profile().birthDate.equals("2000-11-29") && verify.day(today).size() == 6,
                 "DOB persists and profile edits do not reapply selection");
@@ -459,24 +624,27 @@ public final class SmokeInstrumentation extends Instrumentation {
         SystemClock.sleep(700);
         pointer(down, MotionEvent.ACTION_UP, source[0], source[1]);
         waitForIdleSync();
-        runOnMainSync(() -> require(findText(activity.getWindow().getDecorView(), "To do  /  7") != null,
+        runOnMainSync(() -> require(findText(activity.getWindow().getDecorView(), "Daily lineup  /  7") != null,
                 "Release over center cancels without navigation"));
     }
 
     private void verifyTransfer(HabitStore store, LocalDate today) throws JSONException {
         store.archive(store.day(today).get(7).id);
         ReminderReceiver.preferences(getTargetContext()).edit().putInt("hour", 19).putInt("minute", 45).commit();
+        AppTheme.save(getTargetContext(), AppTheme.byId("csk"));
         JSONObject backup = Backup.parse(Backup.exportData(store, getTargetContext()).toString());
         String expectedTables = backup.getJSONObject("tables").toString();
         store.saveProfile("Temporary name", "", "", null);
         store.saveDiary(today, "Temporary diary");
         store.saveHabit(null, "Temporary habit", Habit.CHECK, 1, "");
+        AppTheme.save(getTargetContext(), AppTheme.byId("barcelona"));
         Backup.restore(store, getTargetContext(), backup);
         require(Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString().equals(expectedTables),
                 "Backup restores every table including archive, history, diary and profile");
         require(ReminderReceiver.preferences(getTargetContext()).getInt("hour", 0) == 19
                 && ReminderReceiver.preferences(getTargetContext()).getInt("minute", 0) == 45,
                 "Backup restores reminder time");
+        require(AppTheme.load(getTargetContext()).id.equals("csk"), "Backup restores appearance");
         Backup.restore(store, getTargetContext(), backup);
         require(Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString().equals(expectedTables),
                 "Repeated replacement restore does not duplicate data");
@@ -488,6 +656,26 @@ public final class SmokeInstrumentation extends Instrumentation {
         require(rejected, "Orphan entry backup rejected");
         require(Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString().equals(expectedTables),
                 "Failed restore rolls back local data");
+        require(AppTheme.load(getTargetContext()).id.equals("csk"), "Failed restore preserves appearance");
+        malformed = new JSONObject(backup.toString());
+        malformed.getJSONObject("appearance").put("theme", "unknown-team");
+        rejected = false;
+        try { Backup.parse(malformed.toString()); } catch (JSONException e) { rejected = true; }
+        require(rejected, "Unknown appearance rejected before restore");
+        JSONObject legacy = new JSONObject(backup.toString());
+        legacy.remove("appearance");
+        Backup.restore(store, getTargetContext(), legacy);
+        require(AppTheme.load(getTargetContext()) == AppTheme.DEFAULT
+                && Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString().equals(expectedTables),
+                "Older backups without appearance restore records with the default team style");
+        for (String retired : new String[]{"morrow", "real-madrid"}) {
+            legacy.put("appearance", new JSONObject().put("theme", retired));
+            Backup.restore(store, getTargetContext(), legacy);
+            require(AppTheme.load(getTargetContext()) == AppTheme.byId(retired)
+                    && Backup.exportData(store, getTargetContext()).getJSONObject("tables").toString().equals(expectedTables),
+                    "Retired theme backups migrate without changing records");
+        }
+        Backup.restore(store, getTargetContext(), backup);
         malformed = new JSONObject(backup.toString());
         malformed.getJSONObject("reminder").put("hour", 50);
         rejected = false;
