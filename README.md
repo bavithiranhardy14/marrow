@@ -5,7 +5,7 @@ ads, analytics, backend, Azure, or cloud backup. MIT licensed.
 
 ## Install
 
-**[Download the latest APK — MORROW 1.8](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.8.apk)**
+**[Download the latest APK — MORROW 1.9](https://github.com/bavithiranhardy14/marrow/raw/refs/heads/int/apk/MORROW-1.9.apk)**
 
 The download is the release-signed APK. Open it on Android 8.0
 or newer to install. Android may ask you
@@ -15,7 +15,7 @@ When updating, install over the existing app without uninstalling to keep
 your habits and diary.
 
 Prefer to build it yourself? Follow **Build and verify** below to generate
-`dist/MORROW-1.8.apk`.
+`dist/MORROW-1.9.apk`.
 
 ## Use
 
@@ -39,7 +39,7 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
 - Change your name, goal or birth date using **Settings > Edit profile**.
   Leave the birth date unset or clear it if you prefer not to store it.
 - Updating from 1.0 asks for a local profile without changing existing habits
-  or entries. Install 1.8 over earlier versions **without uninstalling** to keep your data.
+  or entries. Install 1.9 over earlier versions **without uninstalling** to keep your data.
 - Start with water, green vegetables, exercise, sleep, five-minute meditation,
   limit sugar, and antioxidant foods.
 - Today uses a soft-colored **bento grid** with habit icons and progress rings.
@@ -80,9 +80,18 @@ Prefer to build it yourself? Follow **Build and verify** below to generate
   in that day's notes. View full notes by opening the card.
 - Use the date selector to inspect or correct past entries. The card's `...`
   menu can reset that day's entry so you can re-enter a corrected amount.
+  Missed entries can also be added before installation or a habit's original
+  start date: tap **<** or the date label on Today, select a past date, and log
+  the habit. For example, on November 29 choose November 28 to record that
+  night's sleep. The date picker supports dates from 1900 through today.
+  Earlier entries use the habit's earliest saved goal; saving extends only
+  that habit's tracking start to the entered date. Other habits' start dates
+  and later goal changes stay unchanged. Cancel does not create history.
 - **Insights** shows weekly/monthly completion, individual habits and daily
   totals. Tap a day to read its quantities and notes. Weeks start Monday;
-  future days and days before installation do not enter the denominator.
+  future days and days before each habit's tracking start do not enter the
+  denominator. Backfilling extends that habit's tracked period, so intervening
+  days without entries count as missed days.
 - **Settings** lets you create habits, rename them, change targets, archive
   them and configure reminder time. Changes apply from today; older goals
   and records remain unchanged. Tracking type is fixed after creation.
@@ -158,7 +167,7 @@ For a verified, signed release on Windows:
 .\build-apk.ps1 -Offline
 ```
 
-This runs tests/lint and writes `dist/MORROW-1.8.apk`. It creates a private
+This runs tests/lint and writes `dist/MORROW-1.9.apk`. It creates a private
 signing key outside the workspace at `%USERPROFILE%\.morrow\signing`.
 Its password is encrypted with Windows DPAPI for your current user.
 Keep that directory and your Windows user profile for signing future updates;
@@ -202,3 +211,6 @@ rejection. Palette tests enforce at least 4.5:1 text contrast. Bento tests
 verify two-column layout and stable tile positions after completion.
 GitHub link cases verify external URLs, no personal-data extras, and an explicit
 error when a browser is unavailable.
+Backfill cases cover yesterday's sleep on installation day, Cancel, older
+dates through the date picker, unchanged today's entries, historical goals,
+unaffected other habits' tracking dates, rejected amounts and backup restore.
